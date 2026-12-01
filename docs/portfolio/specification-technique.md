@@ -19,15 +19,15 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Page Matchs : onglets À venir, Terminés, Classement, Calendrier | Cœur du besoin : retrouver le match et le score de son équipe | Livré |
 | Filtres catégorie, poule et saison | Plus de 5 000 matchs : sans filtre, la page est inutilisable | Livré |
 | Publier un post (photos en carrousel ou vidéo) rattaché à un match : choisi dans la liste, ou saisi à la main (équipe à domicile et à l'extérieur) si le match n'y est pas | Cœur de la proposition de valeur : relier les images au match | Livré |
-| Rendre l'indication du match obligatoire, dans l'appli et sur le serveur | Obligé l’utilisateur à indiquer un match dans la liste ou le créer. Ainsi éviter la publication de hors sujet. | V1 |
+| Rendre l'indication du match obligatoire, dans l'appli et sur le serveur | Obliger l’utilisateur à indiquer un match (choisi dans la liste ou créé), pour éviter les publications hors sujet. | V1 |
 | Fil d'actualité et page détail d'un post | Voir les publications des autres | Livré |
 | Liker et commenter un post ou un commentaire et y répondre. | Interaction minimale d'un réseau social | Livré |
-| Signaler un post ou un commentaire, bloquer un utilisateur. | Éviter les posts et commentaires malveillant | Livré |
+| Signaler un post ou un commentaire, bloquer un utilisateur. | Éviter les posts et commentaires malveillants | Livré |
 | Supprimer son compte depuis l'application | Exigé par le RGPD | Livré |
 | Back-office admin : gestion des clubs, équipes et matchs | Les données FFF doivent être importées et corrigées à la main | Livré |
 | Back-office admin : saisie et correction des scores, recalcul du classement | Un classement faux enlève toute confiance dans l'appli | Livré |
 | Back-office admin : modération (signalements, posts, utilisateurs) | Obligation de traiter les signalements | Livré |
-| Import des calendriers FFF exportés (script `import_calendar`) | API FFF au début était publique et est devenu privée : c'est la seule source des calendriers | Livré |
+| Import des calendriers FFF exportés (script `import_calendar`) | API FFF au début était publique et est devenue privée : c'est la seule source des calendriers | Livré |
 
 ### Should Have — important, mais l'appli fonctionne sans
 
@@ -85,7 +85,7 @@ Ce MVP est **atteint pour l'usage réel** : les fonctionnalités « Must Have »
 | Connexion | Email + mot de passe | Livré |
 | Déconnexion | Bouton « Se déconnecter » dans le profil, suppression des jetons sur le téléphone | Livré |
 | Vérification du compte par email ou SMS | Code à 6 chiffres envoyé par email à l'inscription, compte limité tant qu'il n'est pas vérifié | V1 |
-| Changement du mot de passe | Réinitialisation par code email (livré) ; changement depuis le profil avec l'ancien mot de passe (V1) |  |
+| Changement du mot de passe | Réinitialisation par code email (livré) ; changement depuis le profil avec l'ancien mot de passe (V1) | Partiel → V1 |
 | Authentification sécurisée | JWT (bibliothèque SimpleJWT) : jeton d'accès de 8 h + jeton de rafraîchissement de 7 jours, mots de passe hachés par Django | Livré |
 | CRUD liés au contexte | CRUD complets : compte utilisateur (inscription, consultation, modification et suppression du profil), clubs, équipes et matchs dans le back-office. CRUD partiels : posts et commentaires (créer, lire, supprimer). | Livré |
 | Au moins 1 API ou service externe | - Resend (envoi d'emails). - Cloudflare R2 (stockage des photos et vidéos via l'API compatible S3). - Expo Push (notifications, V1). | Livré |
@@ -143,7 +143,7 @@ En tant que nouvel utilisateur, je veux confirmer mon adresse email afin que mon
 En tant qu'utilisateur, je veux me connecter et me déconnecter afin d'accéder à mon compte en sécurité, même sur un téléphone partagé.
 
 - Étant donné que je saisis un email et un mot de passe corrects, lorsque je me connecte, je suis redirigé vers le fil d'actualité.
-- Étant donné que je saisis un mot de passe incorrect, lorsqueje me connecte, alors un message d'erreur s'affiche sans préciser si c'est l'email ou le mot de passe qui est faux.
+- Étant donné que je saisis un mot de passe incorrect, lorsque je me connecte, alors un message d'erreur s'affiche sans préciser si c'est l'email ou le mot de passe qui est faux.
 - Étant donné que je suis connecté, quand j'appuie sur « Se déconnecter », alors je reviens à l'écran de connexion et mes jetons sont effacés du téléphone.
 
 **US4 — Réinitialiser ou changer mon mot de passe** [Must]
@@ -162,7 +162,7 @@ En tant qu'utilisateur, je veux supprimer mon compte depuis l'appli afin que mes
 **Suivi sportif**
 
 **US6 — Consulter les matchs de mon équipe** [Must]
-En tant que supporter, je veux voir les matchs à venir et terminés de ma catégorie et de ma poule afin de savoir quand  joue et quel a été le score.
+En tant que supporter, je veux voir les matchs à venir et terminés de ma catégorie et de ma poule afin de savoir quand mon équipe joue et quel a été le score.
 
 - Étant donné que je choisis une catégorie, une poule et une saison, quand j'ouvre l'onglet « À venir », alors je vois les matchs programmés avec la date, l'heure (heure de Paris) et le lieu.
 - Étant donné les mêmes filtres, quand j'ouvre l'onglet « Terminés », alors je vois les matchs joués avec leur score final.
@@ -447,7 +447,7 @@ La base est une base **PostgreSQL 18** de **19 tables métier** (hors tables int
 
 ### 5.1 ERD — vue d'ensemble
 
-![ERD complet](diagrammes/erd-simple.png)
+![ERD : vue d'ensemble des tables et de leurs relations](diagrammes/erd-simple.png)
 
 Pour la lisibilité, le même schéma est découpé en trois zooms. Une table réduite à son `id` est détaillée dans un autre zoom.
 
@@ -969,7 +969,7 @@ Règles : un commit = un changement cohérent ; référence à l'issue en fin de
 2. Je développe en petits commits, avec les tests correspondants.
 3. Je lance les tests en local, puis je pousse la branche et j'ouvre une pull request vers `main`, avec le modèle ci-dessous.
 4. L'intégration continue (GitHub Actions) lance automatiquement les tests du back-end et le build du back-office.
-5. Je fais la revue de code avec la checklist de la section 7.6, en relisant le diff complet sur GitHub, le lendemain si possible pour avoir un regard neuf. Pour les changements sensibles (sécurité, base de données, authentification),si jamais je peux demander en plus une revue à mon un SWE(s’il le veut bien).
+5. Je fais la revue de code avec la checklist de la section 7.6, en relisant le diff complet sur GitHub, le lendemain si possible pour avoir un regard neuf. Pour les changements sensibles (sécurité, base de données, authentification), si besoin je peux demander en plus une revue à un SWE (s’il le veut bien).
 6. Je corrige les remarques, puis je fusionne quand toutes les conditions sont réunies : tests verts, checklist validée, conflits résolus.
 7. Je déploie : `git pull` sur le serveur, migrations, redémarrage ; nouveau build Expo si l'appli mobile est concernée.
 
