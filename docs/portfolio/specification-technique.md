@@ -4,7 +4,7 @@ Projet Portfolio de fin d'année — Holberton School · Malik Bouanani
 
 ## 0. Priorisation des fonctionnalités
 
-**Méthode de priorisation :** j'utilise la méthode MoSCoW, car elle sépare clairement ce qui est indispensable au MVP de ce qui peut attendre. Le critère principal est simple : une fonctionnalité est « Must Have » si, sans elle, un utilisateur ne peut pas suivre son match et en partager les images, ou si l'application ne peut pas être publiée sur les stores.
+**Méthode de priorisation :** j'utilise la méthode MoSCoW, car elle sépare clairement ce qui est indispensable au MVP de ce qui peut attendre. Le critère principal est simple : une fonctionnalité est « Must Have » si, sans elle, un utilisateur ne peut pas suivre son match et en partager les images.
 
 Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Livré** (en production sur l'App Store et le Google Play Store) ou **V1** (prévu pendant la période Portfolio).
 
@@ -12,22 +12,22 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 
 | Fonctionnalité | Pourquoi c'est indispensable | Statut |
 | --- | --- | --- |
-| Inscription avec acceptation des CGU, connexion, déconnexion | Sans compte, pas de publication ni d'interaction ; CGU exigées par Apple | Livré |
+| Inscription avec acceptation des CGU, connexion, déconnexion | Sans compte, pas de publication ni d'interaction ; CGU exigées par Apple. | Livré |
 | Mot de passe oublié (code de réinitialisation par email) | Un utilisateur qui oublie son mot de passe perd son compte | Livré |
 | Vérification du compte par email (code à 6 chiffres à l'inscription) | Fonctionnalité obligatoire Holberton ; évite les comptes avec une adresse fausse | V1 |
 | Changement du mot de passe depuis le profil (ancien + nouveau) | Fonctionnalité obligatoire Holberton ; un utilisateur connecté doit pouvoir sécuriser son compte | V1 |
 | Page Matchs : onglets À venir, Terminés, Classement, Calendrier | Cœur du besoin : retrouver le match et le score de son équipe | Livré |
 | Filtres catégorie, poule et saison | Plus de 5 000 matchs : sans filtre, la page est inutilisable | Livré |
 | Publier un post (photos en carrousel ou vidéo) rattaché à un match : choisi dans la liste, ou saisi à la main (équipe à domicile et à l'extérieur) si le match n'y est pas | Cœur de la proposition de valeur : relier les images au match | Livré |
-| Rendre l'indication du match obligatoire, dans l'appli et sur le serveur | Aujourd'hui, un post peut être publié sans match : correctif nécessaire pour tenir la promesse du produit | V1 |
+| Rendre l'indication du match obligatoire, dans l'appli et sur le serveur | Obligé l’utilisateur à indiquer un match dans la liste ou le créer. Ainsi éviter la publication de hors sujet. | V1 |
 | Fil d'actualité et page détail d'un post | Voir les publications des autres | Livré |
-| Liker et commenter un post | Interaction minimale d'un réseau social | Livré |
-| Signaler un post ou un commentaire, bloquer un utilisateur | Exigé par Apple pour une appli avec contenu publié par les utilisateurs (guideline 1.2) | Livré |
-| Supprimer son compte depuis l'application | Exigé par Apple (guideline 5.1.1) et par le RGPD | Livré |
+| Liker et commenter un post ou un commentaire et y répondre. | Interaction minimale d'un réseau social | Livré |
+| Signaler un post ou un commentaire, bloquer un utilisateur. | Éviter les posts et commentaires malveillant | Livré |
+| Supprimer son compte depuis l'application | Exigé par le RGPD | Livré |
 | Back-office admin : gestion des clubs, équipes et matchs | Les données FFF doivent être importées et corrigées à la main | Livré |
 | Back-office admin : saisie et correction des scores, recalcul du classement | Un classement faux enlève toute confiance dans l'appli | Livré |
 | Back-office admin : modération (signalements, posts, utilisateurs) | Obligation de traiter les signalements | Livré |
-| Import des calendriers FFF exportés (script `import_calendar`) | Aucune API FFF disponible : c'est la seule source des calendriers | Livré |
+| Import des calendriers FFF exportés (script `import_calendar`) | API FFF au début était publique et est devenu privée : c'est la seule source des calendriers | Livré |
 
 ### Should Have — important, mais l'appli fonctionne sans
 
@@ -39,12 +39,11 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Recherche d'utilisateurs et de posts (par équipe ou auteur) | Livré |
 | Page Statistiques du back-office (utilisateurs actifs, inscrits, contenu) | Livré |
 | Notifications push : nouveau like, commentaire, message, abonné | V1 |
-| Saisie du score d'un match par les coachs et dirigeants, validée par l'admin | V1 |
-| Tests automatiques du back-end complets et intégration continue sur GitHub | V1 |
+| Tests automatiques du back-end complets et intégration continue sur GitHub | Livré (87 tests automatiques) |
 | Sauvegarde quotidienne de la base de données hors du serveur | V1 |
-| Session prolongée : rester connecté tant que l'appli est utilisée au moins une fois tous les 7 jours (renouvellement automatique du jeton de rafraîchissement) | V1 |
+| Session prolongée: rester connecté tant que l’appli est utilisée au moins une fois tous les 7 jours(renouvellement automatique du jeton de rafraichissement). | V1 |
 
-### Could Have — souhaitable si le temps le permet
+### Could Have — souhaitable, non indispensable au MVP
 
 | Fonctionnalité | Statut |
 | --- | --- |
@@ -54,6 +53,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Espace club vérifié : un dirigeant gère la page de son club | Futur |
 | Repost interne d'une publication dans son fil | Futur |
 | Statistiques détaillées par équipe (buts, séries de victoires) | Futur |
+| Saisie du score d'un match par les coachs et dirigeants, validée par l'admin | Futur |
 | Compression des vidéos sur le téléphone avant l'envoi (envoi plus rapide en 4G, moins de stockage) | Futur |
 
 ### Won't Have for now — exclu de cette version
@@ -66,7 +66,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Chat de groupe | La messagerie à deux suffit au besoin identifié |
 | Paiement, boutique, abonnement payant | L'appli reste gratuite ; aucun besoin identifié |
 | Site web public pour les utilisateurs | L'usage est mobile ; le web est réservé à l'administration |
-| Autres régions que l'Occitanie | Les données de chaque ligue doivent être importées à la main |
+| Autres régions que l'Occitanie | Demande déjà reçue : le compte Instagram NationalFootball Nouvelle-Aquitaine(plus de 7000 abonnés) souhaite administrer sa région. Prévu après le projet Holberton, avec une seule application multi-région et un rôle d’administrateur régional. |
 | Recommandations par intelligence artificielle | Pas assez d'utilisateurs et de contenus pour que ce soit utile |
 
 ### Définition du MVP
@@ -85,10 +85,10 @@ Ce MVP est **atteint pour l'usage réel** : les fonctionnalités « Must Have »
 | Connexion | Email + mot de passe | Livré |
 | Déconnexion | Bouton « Se déconnecter » dans le profil, suppression des jetons sur le téléphone | Livré |
 | Vérification du compte par email ou SMS | Code à 6 chiffres envoyé par email à l'inscription, compte limité tant qu'il n'est pas vérifié | V1 |
-| Changement du mot de passe | Réinitialisation par code email (livré) ; changement depuis le profil avec l'ancien mot de passe (V1) | Partiel → V1 |
+| Changement du mot de passe | Réinitialisation par code email (livré) ; changement depuis le profil avec l'ancien mot de passe (V1) |  |
 | Authentification sécurisée | JWT (bibliothèque SimpleJWT) : jeton d'accès de 8 h + jeton de rafraîchissement de 7 jours, mots de passe hachés par Django | Livré |
-| CRUD liés au contexte | Posts (créer, lire, supprimer), commentaires (créer, lire, supprimer), profil (lire, modifier, supprimer), clubs, équipes et matchs dans le back-office (CRUD complet) | Livré |
-| Au moins 1 API ou service externe | Resend (envoi d'emails), Cloudflare R2 (stockage des photos et vidéos via l'API compatible S3), Expo Push (notifications, V1) | Livré |
+| CRUD liés au contexte | CRUD complets : compte utilisateur (inscription, consultation, modification et suppression du profil), clubs, équipes et matchs dans le back-office. CRUD partiels : posts et commentaires (créer, lire, supprimer). | Livré |
+| Au moins 1 API ou service externe | - Resend (envoi d'emails). - Cloudflare R2 (stockage des photos et vidéos via l'API compatible S3). - Expo Push (notifications, V1). | Livré |
 
 ### 1.2 Fonctionnalités complémentaires (minimum 10)
 
@@ -119,6 +119,8 @@ Seize fonctionnalités de la liste Holberton sont déjà livrées, et une est pr
 
 Format : « En tant que [utilisateur], je veux [objectif], afin de [bénéfice] ». Chaque story renvoie à une fonctionnalité de la section 0 (priorité entre crochets). Les critères d'acceptation suivent le format « Étant donné… quand… alors… ».
 
+Le personnage cité (parent, joueur, supporter) indique à qui la fonctionnalité apporte le plus de valeur. Tous les utilisateurs connectés ont accès aux mêmes fonctionnalités, quel que soit leur rôle sportif. Seuls l'administrateur, et les coachs et dirigeants pour la saisie des scores prévue plus tard, ont des droits supplémentaires.
+
 **Compte et sécurité**
 
 **US1 — Créer un compte** [Must]
@@ -140,8 +142,8 @@ En tant que nouvel utilisateur, je veux confirmer mon adresse email afin que mon
 **US3 — Me connecter et me déconnecter** [Must]
 En tant qu'utilisateur, je veux me connecter et me déconnecter afin d'accéder à mon compte en sécurité, même sur un téléphone partagé.
 
-- Étant donné un email et un mot de passe corrects, quand je me connecte, alors j'arrive sur le fil d'actualité.
-- Étant donné un mot de passe faux, quand je me connecte, alors un message d'erreur s'affiche sans préciser si c'est l'email ou le mot de passe qui est faux.
+- Étant donné que je saisis un email et un mot de passe corrects, lorsque je me connecte, je suis redirigé vers le fil d'actualité.
+- Étant donné que je saisis un mot de passe incorrect, lorsqueje me connecte, alors un message d'erreur s'affiche sans préciser si c'est l'email ou le mot de passe qui est faux.
 - Étant donné que je suis connecté, quand j'appuie sur « Se déconnecter », alors je reviens à l'écran de connexion et mes jetons sont effacés du téléphone.
 
 **US4 — Réinitialiser ou changer mon mot de passe** [Must]
@@ -160,7 +162,7 @@ En tant qu'utilisateur, je veux supprimer mon compte depuis l'appli afin que mes
 **Suivi sportif**
 
 **US6 — Consulter les matchs de mon équipe** [Must]
-En tant que supporter, je veux voir les matchs à venir et terminés de ma catégorie et de ma poule afin de savoir quand joue mon équipe et quel a été le score.
+En tant que supporter, je veux voir les matchs à venir et terminés de ma catégorie et de ma poule afin de savoir quand  joue et quel a été le score.
 
 - Étant donné que je choisis une catégorie, une poule et une saison, quand j'ouvre l'onglet « À venir », alors je vois les matchs programmés avec la date, l'heure (heure de Paris) et le lieu.
 - Étant donné les mêmes filtres, quand j'ouvre l'onglet « Terminés », alors je vois les matchs joués avec leur score final.
@@ -188,7 +190,7 @@ En tant que supporter, je veux voir les dernières publications, les liker et le
 
 - Étant donné que j'ouvre l'accueil, alors je vois les publications les plus récentes en premier.
 - Étant donné un post, quand j'appuie sur le cœur, alors le like est ajouté, et un second appui le retire ; le compteur se met à jour.
-- Étant donné un post, quand j'écris un commentaire, alors il apparaît sous le post ; je peux supprimer uniquement mes propres commentaires (l'appli ne propose pas de modifier un commentaire).
+- Étant donné un post, quand j'écris un commentaire, alors il apparaît sous le post ; je peux supprimer uniquement mes propres commentaires.
 
 **US10 — Suivre d'autres utilisateurs** [Should]
 En tant que joueur, je veux suivre d'autres joueurs et parents afin de retrouver facilement leurs publications.
@@ -249,7 +251,7 @@ En tant qu'administrateur, je veux traiter les signalements et suivre l'utilisat
 
 ## 2. Exigences non fonctionnelles
 
-Chaque exigence indique comment elle est mise en œuvre, son statut (**En place** ou **V1**) et comment la vérifier. Les statuts « En place » ont été contrôlés dans le code et sur le serveur de production le 26/11/2026.
+Chaque exigence indique comment elle est mise en œuvre, son statut (**En place** ou **V1**) et comment la vérifier.
 
 ### 2.1 Sécurité — mesures obligatoires Holberton
 
@@ -258,7 +260,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Protection contre l'injection SQL | Toutes les requêtes passent par l'ORM de Django, qui utilise des requêtes paramétrées. Aucune requête SQL écrite à la main (aucun `raw()`, `execute()` ni `extra()` dans le code). Les entrées sont validées par les serializers de Django REST Framework | En place | Recherche de `raw(`, `execute(` dans le dépôt : aucun résultat |
 | Hachage des mots de passe | Algorithme PBKDF2-SHA256 de Django, avec un sel unique par utilisateur et plus d'un million d'itérations. Les codes de réinitialisation expirent après 15 minutes | En place | Colonne `password` de la table `users_user` : format `pbkdf2_sha256$…` |
 | Chiffrement en transit | HTTPS (TLS) pour toutes les communications entre l'appli, le back-office et l'API, ainsi qu'avec Cloudflare R2 et Resend | En place | Navigateur : cadenas valide sur footconnect-occitanie.fr |
-| Chiffrement au repos | Photos et vidéos chiffrées en AES-256 par Cloudflare R2. Les clés et secrets (clé Django, accès R2, clé Resend, base de données) sont dans un fichier `.env` sur le serveur, jamais dans le code. Sauvegardes de la base chiffrées en AES-256 (GPG) avant envoi hors du serveur | En place (médias, secrets) / V1 (sauvegardes) | `.env` présent dans `.gitignore` ; aucun secret dans l'historique Git |
+| Chiffrement au repos | Photos et vidéos chiffrées en AES-256 par Cloudflare R2. Les clés et secrets (clé Django, accès R2, clé Resend, base de données) sont dans un fichier `.env` sur le serveur, jamais dans le code. Sauvegardes de la base chiffrées en AES-256 (GPG) avant envoi hors du serveur | En place (médias, secrets) /V1 (sauvegardes) | `.env` présent dans `.gitignore` ; aucun secret dans l'historique Git |
 | HTTPS obligatoire | Certificat Let's Encrypt renouvelé automatiquement (Certbot). Nginx redirige tout le trafic HTTP vers HTTPS (code 301) | En place | `http://footconnect-occitanie.fr` renvoie un 301 vers `https://` |
 | Cookies sécurisés et HSTS | L'appli s'authentifie par jeton JWT (pas de cookie). Pour l'admin Django : cookies `Secure` et `HttpOnly`, en-tête HSTS d'un an, en-têtes anti-clickjacking et anti-sniffing | V1 | En-têtes de réponse visibles dans les outils développeur du navigateur |
 | Recommandations CNIL sur les mots de passe | 12 caractères minimum avec au moins 3 types de caractères (majuscule, minuscule, chiffre, caractère spécial), refus des mots de passe courants ; mêmes règles à l'inscription, à la réinitialisation et au changement de mot de passe | V1 (aujourd'hui : 8 caractères à l'inscription, 6 à la réinitialisation) | Tests automatiques sur chaque formulaire |
@@ -269,11 +271,11 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Mesure | Mise en œuvre | Statut |
 | --- | --- | --- |
 | Authentification | JWT : jeton d'accès de 8 h gardé en mémoire, jeton de rafraîchissement de 7 jours stocké de façon chiffrée sur le téléphone (SecureStore d'Expo, qui s'appuie sur le trousseau iOS et le Keystore Android) | En place |
-| Durée de session | Aujourd'hui, l'utilisateur doit se reconnecter 7 jours après sa dernière connexion avec mot de passe, même s'il utilise l'appli chaque jour. En V1 : rotation du jeton de rafraîchissement (`ROTATE_REFRESH_TOKENS` de SimpleJWT, ancien jeton mis sur liste noire) et enregistrement du nouveau jeton par l'appli : la session n'expire qu'après 7 jours sans utilisation | V1 |
-| Autorisation | Toutes les routes exigent d'être connecté, sauf l'inscription, la connexion et la consultation des matchs, classements et posts. Les routes d'administration vérifient le rôle `admin` (réponse 403 sinon). Un utilisateur ne peut supprimer que ses propres posts et commentaires | En place |
+| Durée de session | Aujourd’hui l’utilisateur doit se reconnecter 7 jours après sa dernière connexion avec mot de passe, même s’il utilise l’appli chaque jour. En V1: rotation du jeton de rafraîchissement (`ROTATE_REFRESH_TOKENS` de SimpleJWT, ancien jeton mis sur liste noire) et enregistrement du nouveau jeton par l’appli: la session n’expire qu’après 7 jours sans utilisation. | V1 |
+| Autorisation | Dans l'appli, tous les écrans exigent d'être connecté. Côté API, toutes les routes exigent un jeton, sauf l'inscription, la connexion, la réinitialisation du mot de passe et la lecture des matchs, classements et posts (données publiques). Les routes d'administration vérifient le rôle `admin` (réponse 403 sinon). Un utilisateur ne peut supprimer que ses propres posts et commentaires. | En place |
 | Autorisation (correctifs) | Modification d'un commentaire réservée à son auteur ; email retiré du profil public (bugs B03 et B04, section 7.11) | Corrigé, testé |
 | Envoi de fichiers | Le téléphone envoie les médias directement sur Cloudflare R2 grâce à une URL signée valable 1 heure, générée par l'API. Les clés R2 ne quittent jamais le serveur | En place |
-| Fuite d'informations | « Mot de passe oublié » répond le même message que l'email existe ou non ; l'erreur de connexion ne dit pas si l'email ou le mot de passe est faux ; `DEBUG` désactivé en production | En place |
+| Fuite d'informations | « Mot de passe oublié » répond le même message que l'email existe ou non. L'erreur de connexion ne dit pas si l'email ou le mot de passe est faux. `DEBUG` désactivé en production | En place |
 | CORS | Seuls le domaine de production et l'environnement de développement local peuvent appeler l'API depuis un navigateur | En place |
 | Serveur | Pare-feu UFW limité aux ports 22, 80 et 443 ; mises à jour de sécurité automatiques ; connexion SSH par clé | En place |
 | Serveur (renforcement) | Désactivation de la connexion SSH par mot de passe ; Fail2ban pour bannir les IP qui tentent de se connecter en boucle | V1 |
@@ -328,7 +330,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 - **Constat :** le 17/11/2026, une panne matérielle chez Hetzner a rendu le serveur inaccessible plusieurs heures. Aucune sauvegarde de la base n'existait.
 - Sauvegarde automatique quotidienne de la base PostgreSQL (`pg_dump`), chiffrée en AES-256, envoyée hors du serveur sur Cloudflare R2, conservée 30 jours (V1).
 - Sauvegardes Hetzner du serveur complet, quotidiennes, conservées 7 jours (V1).
-- Procédure de restauration écrite et testée au moins une fois : objectif de remise en service en moins de 2 heures, avec au maximum 24 heures de données perdues (V1).
+- Procédure de restauration écrite et testée au moins une fois : objectif de remise en service en moins de 2 heures(RTO), avec au maximum 24 heures de données (RPO) perdues (V1).
 
 ### 2.10 Journalisation et supervision
 
@@ -436,7 +438,8 @@ Chaque cas d'utilisation correspond à une user story : par exemple « Publier d
 - **Match facultatif sur un post** (`0..1`) : un post peut être relié à un match de la base, ou à deux équipes saisies à la main (voir section 0).
 - **Commentaires en arbre** : un commentaire peut répondre à un autre commentaire (relation de `Comment` vers lui-même).
 - **Méthodes métier** : `PasswordResetToken.is_valid()` vérifie qu'un code a moins de 15 minutes ; `Conversation.other_user(user)` renvoie l'autre participant d'une conversation.
-- **Classes regroupées par application Django** : `users` (User, PasswordResetToken, DailyActivity), `clubs`, `teams`, `matches`, `standings`, `posts` (Post, PostMedia), `interactions` (Like, Comment, CommentLike, Follow, Block, Report, CommentReport) et `messaging` (Conversation, Message).
+- **Classes regroupées par application Django** :
+  `users` (User, PasswordResetToken, DailyActivity), `clubs`, `teams`, `matches`, `standings`, `posts` (Post, PostMedia), `interactions` (Like, Comment, CommentLike, Follow, Block, Report, CommentReport) et `messaging` (Conversation, Message).
 
 ## 5. Modèle de base de données
 
@@ -444,9 +447,7 @@ La base est une base **PostgreSQL 18** de **19 tables métier** (hors tables int
 
 ### 5.1 ERD — vue d'ensemble
 
-![ERD : vue d'ensemble des 19 tables et de leurs relations](diagrammes/erd-simple.png)
-
-Cette vue montre uniquement les tables et leurs relations. Les colonnes de chaque table sont détaillées dans les trois zooms ci-dessous ; le schéma complet en un seul bloc est dans le dépôt (`docs/portfolio/diagrammes/erd.png`).
+![ERD complet](diagrammes/erd-simple.png)
 
 Pour la lisibilité, le même schéma est découpé en trois zooms. Une table réduite à son `id` est détaillée dans un autre zoom.
 
@@ -463,6 +464,12 @@ Pour la lisibilité, le même schéma est découpé en trois zooms. Une table r�
 ![ERD : utilisateurs et messagerie](diagrammes/erd-utilisateurs.png)
 
 **Légende :** PK = clé primaire, FK = clé étrangère, UK = valeur unique. `||--o{` se lit « un à zéro ou plusieurs », `||--|{` « un à un ou plusieurs », `|o--o{` « zéro ou un à zéro ou plusieurs ».
+
+| Notation | Se lit | Exemple |
+| --- | --- | --- |
+| ǀǀ--o{ | un à zéro ou plusieurs | Un club possède zéro ou plusieurs équipes (un club tout juste créé n'en a pas encore). |
+| ǀǀ--ǀ{ | un à un ou plusieurs | Un post contient au moins un média : un post sans photo ni vidéo est refusé. |
+| ǀo--o{ | zéro ou un à zéro ou plusieurs | Un post est lié à zéro ou un match (le match est facultatif), et un match a zéro ou plusieurs posts. |
 
 ### 5.2 Tables
 
@@ -898,11 +905,11 @@ Documenter l'API en l'appelant réellement a révélé plusieurs points :
 | `GET /users/{id}/` renvoie l'adresse email de l'utilisateur consulté. L'appli ne l'affiche pas, mais elle circule dans la réponse et peut être lue en interceptant le trafic ou en appelant l'API directement | Fuite de données personnelles (RGPD) | **Corrigé** : l'email n'est plus renvoyé ; test automatique ajouté |
 | `GET /feed/`, `/posts/` et `/matches/` renvoient toutes les lignes d'un coup | Lenteur et consommation de données quand le contenu grandit | Pagination par 20 (fil) et par 50 (matchs) |
 | Formats d'erreur hétérogènes (`detail` ou erreurs par champ, messages mélangeant français et anglais) | Messages moins clairs pour l'utilisateur | Format unique `{ "code": "…", "detail": "…" }` en français |
-| `POST /media/presign/` accepte n'importe quel type de fichier, sans limite de taille | Envoi de fichiers non désirés sur le stockage | Liste blanche (JPEG, PNG, HEIC, MP4, MOV) et taille maximale |
-| `POST /matches/` enregistre `source = fff` pour un match créé à la main | Information de traçabilité fausse | Forcer `source = manual` à la création par l'admin |
-| Endpoints `/scraper/*` encore en ligne alors que la synchronisation FFF est abandonnée | Code mort | Les retirer |
+| `POST /media/presign/` accepte n'importe quel type de fichier, sans limite de taille | Ne vérifie ni le type ni la taille du fichier côté serveur (la limite de 100 Mo n'existe que dans l'appli et peut être contournée en appelant l'API directement) | Liste blanche (JPEG, PNG, HEIC, MP4, MOV) et taille maximale |
+| `POST /matches/` enregistre `source = fff` pour un match créé à la main (valeur par défaut héritée de l'époque où l'API FFF était la source principale) | Information de traçabilité fausse : impossible de savoir quels matchs ont été créés à la main par l'administrateur | Forcer `source = manual` à la création par l'admin |
+| Synchronisation automatique FFF encore planifiée (Celery Beat) et routes `/scraper/*` encore en ligne, alors que l'API FFF est bloquée | Appels inutiles qui échouent chaque jour et remplissent les logs d'erreurs | Désactiver la planification et les routes ; garder le code dans l'historique Git pour le réécrire si la FFF ouvre un jour un accès aux clubs |
 
-Une documentation interactive générée automatiquement (OpenAPI avec `drf-spectacular` et Swagger UI) est aussi prévue en V1, pour que cette documentation reste à jour à chaque modification du code.
+Une documentation interactive générée automatiquement (OpenAPI avec `drf-spectacular` et Swagger UI) est envisagée comme amélioration, pour que cette documentation reste à jour à chaque modification du code
 
 ## 7. Collaboration Git et stratégie de tests
 
@@ -962,7 +969,7 @@ Règles : un commit = un changement cohérent ; référence à l'issue en fin de
 2. Je développe en petits commits, avec les tests correspondants.
 3. Je lance les tests en local, puis je pousse la branche et j'ouvre une pull request vers `main`, avec le modèle ci-dessous.
 4. L'intégration continue (GitHub Actions) lance automatiquement les tests du back-end et le build du back-office.
-5. Je fais la revue de code avec la checklist de la section 7.6, en relisant le diff complet sur GitHub, le lendemain si possible pour avoir un regard neuf. Pour les changements sensibles (sécurité, base de données, authentification), je demande en plus une revue à mon mentor ou à un SWE.
+5. Je fais la revue de code avec la checklist de la section 7.6, en relisant le diff complet sur GitHub, le lendemain si possible pour avoir un regard neuf. Pour les changements sensibles (sécurité, base de données, authentification),si jamais je peux demander en plus une revue à mon un SWE(s’il le veut bien).
 6. Je corrige les remarques, puis je fusionne quand toutes les conditions sont réunies : tests verts, checklist validée, conflits résolus.
 7. Je déploie : `git pull` sur le serveur, migrations, redémarrage ; nouveau build Expo si l'appli mobile est concernée.
 
@@ -1017,7 +1024,7 @@ Closes #12 — user story US2 (vérification email)
 | Tests d'API et d'intégration | Django `APITestCase` (Django REST Framework) | Chaque route critique appelée comme le ferait l'appli : codes HTTP, contenu JSON, droits d'accès, effets en base | **87 tests, tous verts** |
 | Tests unitaires | Django `TestCase` | Calcul du classement (points, départage par confrontation directe), service d'import | Inclus dans les 87 |
 | Intégration continue | GitHub Actions + PostgreSQL 16 | Tests du back-end, migrations manquantes, couverture minimale de 80 %, build du back-office à chaque pull request | En place |
-| Tests manuels structurés | Plan écrit, exécuté sur un iPhone et un Android | Parcours mobile complets, envoi réel des médias, emails, back-office | 32 cas, [plan](../tests/plan-tests-manuels.md) |
+| Tests manuels structurés | Plan écrit, exécuté sur un iPhone et un Android | Parcours mobile complets, envoi réel des médias, emails, back-office | https://github.com/malik31200/foot-connect-occitanie/blob/main/docs/tests/plan-tests-manuels.md |
 | Tests en conditions réelles | Test fermé Google Play (14 jours), TestFlight, utilisateurs en production | Bugs remontés par de vrais utilisateurs | Réalisés avant publication |
 
 **Principes :**
@@ -1029,7 +1036,8 @@ Closes #12 — user story US2 (vérification email)
 
 ### 7.10 Couverture des tests
 
-Couverture mesurée avec `coverage.py` : **89 % des lignes du back-end** sont exécutées par les tests ([rapport complet](../tests/rapport-couverture.txt), [résultat des 87 tests](../tests/rapport-tests.txt)).
+Couverture mesurée avec `coverage.py` : **89 % des lignes du back-end** sont exécutées par les tests (rapport complet: https://github.com/malik31200/foot-connect-occitanie/blob/main/docs/tests/rapport-couverture.txt ,
+Résultats des 87 tests: https://github.com/malik31200/foot-connect-occitanie/blob/main/docs/tests/rapport-tests.txt).
 
 | Partie critique | Ce qui est vérifié | Fichiers de tests |
 | --- | --- | --- |
