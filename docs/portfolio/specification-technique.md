@@ -42,6 +42,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Saisie du score d'un match par les coachs et dirigeants, validée par l'admin | V1 |
 | Tests automatiques du back-end complets et intégration continue sur GitHub | V1 |
 | Sauvegarde quotidienne de la base de données hors du serveur | V1 |
+| Session prolongée : rester connecté tant que l'appli est utilisée au moins une fois tous les 7 jours (renouvellement automatique du jeton de rafraîchissement) | V1 |
 
 ### Could Have — souhaitable si le temps le permet
 
@@ -53,6 +54,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Espace club vérifié : un dirigeant gère la page de son club | Futur |
 | Repost interne d'une publication dans son fil | Futur |
 | Statistiques détaillées par équipe (buts, séries de victoires) | Futur |
+| Compression des vidéos sur le téléphone avant l'envoi (envoi plus rapide en 4G, moins de stockage) | Futur |
 
 ### Won't Have for now — exclu de cette version
 
@@ -267,6 +269,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Mesure | Mise en œuvre | Statut |
 | --- | --- | --- |
 | Authentification | JWT : jeton d'accès de 8 h gardé en mémoire, jeton de rafraîchissement de 7 jours stocké de façon chiffrée sur le téléphone (SecureStore d'Expo, qui s'appuie sur le trousseau iOS et le Keystore Android) | En place |
+| Durée de session | Aujourd'hui, l'utilisateur doit se reconnecter 7 jours après sa dernière connexion avec mot de passe, même s'il utilise l'appli chaque jour. En V1 : rotation du jeton de rafraîchissement (`ROTATE_REFRESH_TOKENS` de SimpleJWT, ancien jeton mis sur liste noire) et enregistrement du nouveau jeton par l'appli : la session n'expire qu'après 7 jours sans utilisation | V1 |
 | Autorisation | Toutes les routes exigent d'être connecté, sauf l'inscription, la connexion et la consultation des matchs, classements et posts. Les routes d'administration vérifient le rôle `admin` (réponse 403 sinon). Un utilisateur ne peut supprimer que ses propres posts et commentaires | En place |
 | Autorisation (correctifs) | Modification d'un commentaire réservée à son auteur ; email retiré du profil public (bugs B03 et B04, section 7.11) | Corrigé, testé |
 | Envoi de fichiers | Le téléphone envoie les médias directement sur Cloudflare R2 grâce à une URL signée valable 1 heure, générée par l'API. Les clés R2 ne quittent jamais le serveur | En place |
@@ -280,7 +283,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 
 - L'API répond en moins de 500 ms pour le fil d'actualité et la liste des matchs d'une poule, mesuré depuis la France.
 - Aujourd'hui, le fil d'actualité et les listes de matchs sont renvoyés en une seule réponse ; en V1, le fil sera paginé par 20 posts (chargement de la suite en faisant défiler) et les listes de matchs par 50.
-- Les vidéos sont limitées à 60 secondes et les photos compressées avant l'envoi, pour un envoi en moins de 10 secondes en 4G.
+- Les photos sont légèrement compressées avant l'envoi (qualité 80 %) et chaque vidéo est limitée à 100 Mo, avec un message clair si elle dépasse cette taille. La durée des vidéos n'est pas limitée aujourd'hui ; en amélioration prévue (Could Have), les vidéos seront compressées sur le téléphone avant l'envoi pour réduire le temps d'envoi en 4G et le coût de stockage.
 - Les fichiers médias sont servis directement par Cloudflare R2, sans passer par le serveur de l'API.
 
 ### 2.4 Responsive design
@@ -441,7 +444,9 @@ La base est une base **PostgreSQL 18** de **19 tables métier** (hors tables int
 
 ### 5.1 ERD — vue d'ensemble
 
-![ERD complet](diagrammes/erd.png)
+![ERD : vue d'ensemble des 19 tables et de leurs relations](diagrammes/erd-simple.png)
+
+Cette vue montre uniquement les tables et leurs relations. Les colonnes de chaque table sont détaillées dans les trois zooms ci-dessous ; le schéma complet en un seul bloc est dans le dépôt (`docs/portfolio/diagrammes/erd.png`).
 
 Pour la lisibilité, le même schéma est découpé en trois zooms. Une table réduite à son `id` est détaillée dans un autre zoom.
 
