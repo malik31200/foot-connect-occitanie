@@ -44,6 +44,7 @@ erDiagram
         text content
         bool is_edited
         timestamp created_at
+        timestamp updated_at
     }
     LIKE {
         bigint id PK
@@ -65,5 +66,5 @@ erDiagram
         bigint id PK
         bigint reporter_id FK "UK avec comment_id"
         bigint comment_id FK
-        varchar reason
+        varchar reason "spam | inappropriate | other | minor_image (V1)"
     }

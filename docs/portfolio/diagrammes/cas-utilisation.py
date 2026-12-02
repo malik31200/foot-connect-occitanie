@@ -9,7 +9,7 @@ C = {'compte': '#FFE8EC', 'sport': '#E5F4E4', 'social': '#E7F1FB', 'admin': '#FF
 S = {'compte': '#E4002B', 'sport': '#22A05A', 'social': '#3B6EA8', 'admin': '#C9A100'}
 L, R = 640, 1110          # centres des colonnes de cas d'utilisation
 
-visiteur = [("S'inscrire (CGU, 15 ans ou accord parental)", 'compte', 120),
+visiteur = [("S'inscrire (CGU ; 15 ans ou accord parental : V1)", 'compte', 120),
             ('Se connecter', 'compte', 186),
             ('Réinitialiser son mot de passe oublié', 'compte', 252)]
 utilisateur = [('Vérifier son email (V1)', 'compte', 350),
@@ -17,7 +17,7 @@ utilisateur = [('Vérifier son email (V1)', 'compte', 350),
                ('Recevoir des notifications (V1)', 'social', 470),
                ('Se déconnecter', 'compte', 530),
                ('Modifier son profil', 'compte', 590),
-               ('Supprimer son compte et ses médias', 'compte', 650),
+               ('Supprimer son compte (médias sur R2 : V1)', 'compte', 650),
                ('Consulter les matchs à venir et terminés', 'sport', 710),
                ('Consulter le classement et le calendrier', 'sport', 770),
                ("Publier des photos ou une vidéo d'un match", 'social', 830),
@@ -25,13 +25,13 @@ utilisateur = [('Vérifier son email (V1)', 'compte', 350),
                ('Suivre un utilisateur', 'social', 1020),
                ('Envoyer un message privé', 'social', 1080),
                ('Rechercher', 'social', 1140),
-               ('Signaler (dont droit à l\'image) et bloquer', 'social', 1200)]
+               ('Signaler (droit à l\'image : V1) et bloquer', 'social', 1200)]
 inclus = ('Indiquer le match (liste ou saisie manuelle)', 'social', 895)
 admin = [('Se connecter au back-office', 'admin', 870),
          ('Gérer clubs, équipes et matchs', 'admin', 925),
          ('Importer les calendriers FFF', 'admin', 980),
          ('Saisir ou corriger un score', 'admin', 1035),
-         ('Modérer (signalements mineurs en priorité)', 'admin', 1150),
+         ('Modérer (priorité aux mineurs : V1)', 'admin', 1150),
          ('Bannir ou supprimer un compte', 'admin', 1205),
          ('Consulter les statistiques', 'admin', 1260)]
 recalcul = ('Recalculer le classement', 'admin', 1095)
@@ -80,7 +80,7 @@ for _, _, y in admin:
 
 # «include»
 line(L, 855, L, 870, True, '#3B6EA8', True)
-t(L + 62, 866, '«include»', 12, 'start', 'normal', '#3B6EA8')
+t(L + 62, 866, '«include» (obligatoire en V1)', 12, 'start', 'normal', '#3B6EA8')
 line(R, 1060, R, 1070, True, '#C9A100', True)
 t(R + 62, 1068, '«include»', 12, 'start', 'normal', '#8A6D00')
 

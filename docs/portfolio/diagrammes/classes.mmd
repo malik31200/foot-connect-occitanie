@@ -1,14 +1,21 @@
 classDiagram
     direction LR
+    class AbstractUser {
+        <<Django>>
+        +username
+        +password
+        +is_active
+        +date_joined
+    }
     class User {
         +email
-        +username
         +role : user | admin
         +sport_role : affichage seulement
         +avatar_url
-        +is_active
+        +club_name
         +email_verified · V1
         +age_confirmed · V1
+        +terms_accepted_at · V1
     }
     class PasswordResetToken {
         +code
@@ -59,7 +66,7 @@ classDiagram
         +likes_count
         +manual_home_team · V1
         +manual_away_team · V1
-        +match_label() str
+        +match_label() str · V1
     }
     class PostMedia {
         +media_type : photo | video
@@ -83,6 +90,7 @@ classDiagram
         +is_read
     }
 
+    AbstractUser <|-- User
     Club "1" *-- "0..*" Team : possède
     Team "1" <-- "0..*" Match : home_team
     Team "1" <-- "0..*" Match : away_team
