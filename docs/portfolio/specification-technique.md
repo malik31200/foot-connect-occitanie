@@ -199,6 +199,9 @@ En tant que parent, je veux publier des photos ou une vidéo rattachées à un m
 - Étant donné que je suis connecté, quand je choisis un match dans la liste (à venir ou terminés), ajoute une ou plusieurs photos (ou une vidéo) et une légende, puis publie, alors le post apparaît dans le fil et sur mon profil, avec le match concerné.
 - Étant donné que mon match n'est pas dans la liste, quand je coche « Mon match n'est pas dans la liste » et saisis l'équipe à domicile et l'équipe à l'extérieur, alors le post est publié avec ces deux équipes.
 - (V1) Étant donné que je n'ai ni choisi un match ni saisi les deux équipes, quand je publie, alors la publication est refusée avec le message « Choisis un match ou indique les deux équipes ».
+- (V1) Étant donné que je saisis les deux équipes à la main, quand je publie, alors elles sont enregistrées dans `manual_home_team` et `manual_away_team`, et affichées sur le post.
+- (V1) Étant donné un `match_id` inexistant, quand je publie, alors l'API répond 404 `MATCH_NOT_FOUND`.
+- (V1) Étant donné qu'un match est supprimé, alors ses posts sont conservés avec le nom des deux équipes.
 - Étant donné une vidéo, quand je la publie, alors elle est envoyée sur le stockage en ligne et lue dans l'appli.
 
 **US9 — Consulter le fil et réagir** [Must]
