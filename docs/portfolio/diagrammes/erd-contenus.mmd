@@ -22,7 +22,9 @@ erDiagram
     POST {
         bigint id PK
         bigint author_id FK
-        bigint match_id FK "nullable"
+        bigint match_id FK "nullable : match de la base"
+        varchar manual_home_team "V1 : match saisi à la main"
+        varchar manual_away_team "V1"
         text caption
         int likes_count
         timestamp created_at
@@ -57,7 +59,7 @@ erDiagram
         bigint id PK
         bigint reporter_id FK "UK avec post_id"
         bigint post_id FK
-        varchar reason "spam | inappropriate | harassment | other"
+        varchar reason "spam | inappropriate | harassment | other | minor_image (V1)"
     }
     COMMENT_REPORT {
         bigint id PK
