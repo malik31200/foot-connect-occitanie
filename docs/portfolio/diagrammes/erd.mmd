@@ -42,6 +42,7 @@ erDiagram
         bool is_active
         bool email_verified "V1"
         bool age_confirmed "V1"
+        timestamp terms_accepted_at "V1"
         timestamp date_joined
     }
     PASSWORD_RESET_TOKEN {
@@ -144,6 +145,7 @@ erDiagram
         text content
         bool is_edited
         timestamp created_at
+        timestamp updated_at
     }
     LIKE {
         bigint id PK
@@ -175,7 +177,7 @@ erDiagram
         bigint id PK
         bigint reporter_id FK "UK avec comment_id"
         bigint comment_id FK
-        varchar reason
+        varchar reason "spam | inappropriate | other | minor_image (V1)"
     }
     CONVERSATION {
         bigint id PK

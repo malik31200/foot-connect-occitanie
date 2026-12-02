@@ -13,14 +13,14 @@ flowchart TB
         DB[("PostgreSQL 18")]
         REDIS[("Redis 8")]
         IMP["Import des calendriers<br/>exportés du site public FFF<br/>(commande Django)"]
-        CEL["Celery<br/>recalcul des classements"]
+        CEL["Celery<br/>recalcul des classements<br/>envoi des notifications (V1)"]
     end
 
     subgraph EXT["Services externes"]
         direction LR
         RES["Resend<br/>envoi d'emails"]
-        PUSH["Expo Push<br/>notifications (V1)"]
         R2[("Cloudflare R2<br/>photos et vidéos<br/>chiffrées AES-256")]
+        PUSH["Expo Push<br/>notifications (V1)"]
     end
 
     subgraph BACKUP["Sauvegardes (V1)"]
@@ -43,7 +43,8 @@ flowchart TB
     IMP --> DB
     MOB -- "envoi et lecture des médias<br/>(URL signée par l'API)" --> R2
     API -- "codes par email" --> RES
-    API -.-> PUSH -. "notifications" .-> MOB
+    API -. "vérification et suppression<br/>des fichiers (V1)" .-> R2
+    CEL -.-> PUSH -. "notifications" .-> MOB
     DB -.-> DUMP -. "copie hors serveur" .-> R2
     VPS -.-> HBK
     GH -- "git pull + redémarrage" --> VPS

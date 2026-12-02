@@ -63,7 +63,7 @@ Application mobile dédiée au football amateur en Occitanie : suivi sportif (ma
 |--------|-------------|
 | API | Django 6.0 + Django REST Framework 3.17 |
 | Authentification | JWT (djangorestframework-simplejwt) |
-| Base de données | PostgreSQL 16 |
+| Base de données | PostgreSQL 18 en production et dans la CI (16 en local avec Docker) |
 | Tâches asynchrones | Celery 5.6 + Redis (broker) + Celery Beat (planificateur) |
 | Stockage médias | Cloudflare R2 (via boto3, URLs pré-signées) |
 | Emails | Resend |
