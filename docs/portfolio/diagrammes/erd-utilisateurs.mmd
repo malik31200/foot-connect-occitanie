@@ -2,11 +2,15 @@ erDiagram
     USER ||--o{ POST : "publie"
     USER ||--o{ FOLLOW : "suit (follower)"
     USER ||--o{ FOLLOW : "est suivi (following)"
-    USER ||--o{ BLOCK : "bloque / est bloqué"
-    USER ||--o{ CONVERSATION : "participe (user1 / user2)"
+    USER ||--o{ BLOCK : "bloque (blocker)"
+    USER ||--o{ BLOCK : "est bloqué (blocked)"
+    USER ||--o{ CONVERSATION : "participe (user1)"
+    USER ||--o{ CONVERSATION : "participe (user2)"
     USER ||--o{ MESSAGE : "envoie"
     USER ||--o{ PASSWORD_RESET_TOKEN : "demande"
     USER ||--o{ DAILY_ACTIVITY : "actif le"
+    USER ||--o{ EMAIL_VERIFICATION_CODE : "reçoit (V1)"
+    USER ||--o{ DEVICE_TOKEN : "enregistre (V1)"
     CONVERSATION ||--o{ MESSAGE : "contient"
     USER {
         bigint id PK
@@ -18,6 +22,8 @@ erDiagram
         varchar avatar_url
         varchar club_name
         bool is_active
+        bool email_verified "V1"
+        bool age_confirmed "V1"
         timestamp date_joined
     }
     FOLLOW {
@@ -48,6 +54,20 @@ erDiagram
         bigint id PK
         bigint user_id FK
         varchar code "6 chiffres"
+        timestamp created_at
+    }
+    EMAIL_VERIFICATION_CODE {
+        bigint id PK
+        bigint user_id FK
+        varchar code_hash "V1 : code haché"
+        int attempts
+        timestamp created_at
+    }
+    DEVICE_TOKEN {
+        bigint id PK
+        bigint user_id FK
+        varchar expo_push_token UK "V1"
+        varchar platform "ios | android"
         timestamp created_at
     }
     DAILY_ACTIVITY {

@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    actor U as Nouvel utilisateur (appli)
+    participant A as API Django
+    participant D as PostgreSQL
+    participant R as Resend (emails)
+    U->>A: POST /api/auth/register/ (username, email, mot de passe, CGU, âge confirmé)
+    A->>A: valide les données (règles CNIL du mot de passe)
+    A->>D: INSERT user (email_verified = false)
+    A->>D: INSERT code de vérification (code haché, expire dans 15 min)
+    A->>R: envoie le code à 6 chiffres par email
+    A-->>U: 201 — compte créé + jetons JWT
+    Note over U: l'appli affiche l'écran « Vérifie ton email »
+    U->>A: POST /api/auth/verify-email/ {code} + JWT
+    A->>D: lit le dernier code de l'utilisateur
+    alt code juste et non expiré
+        A->>D: UPDATE user SET email_verified = true, supprime le code
+        A-->>U: 200 — compte vérifié
+    else code faux
+        A->>D: attempts + 1 (5 essais maximum)
+        A-->>U: 400 INVALID_CODE (ou 429 après 5 essais)
+    else code expiré
+        A-->>U: 400 CODE_EXPIRED — l'appli propose « Renvoyer un code »
+    end
+    Note over U,A: email non vérifié : publier, commenter, écrire → 403 EMAIL_NOT_VERIFIED

@@ -4,14 +4,29 @@ classDiagram
         +email
         +username
         +role : user | admin
-        +sport_role : joueur | coach | supporter | club | partenaire
+        +sport_role : affichage seulement
         +avatar_url
         +is_active
+        +email_verified · V1
+        +age_confirmed · V1
     }
     class PasswordResetToken {
         +code
         +created_at
         +is_valid() bool
+    }
+    class EmailVerificationCode {
+        <<V1>>
+        +code_hash
+        +created_at
+        +attempts
+        +is_valid() bool
+    }
+    class DeviceToken {
+        <<V1>>
+        +expo_push_token
+        +platform : ios | android
+        +created_at
     }
     class DailyActivity {
         +date
@@ -20,7 +35,6 @@ classDiagram
         +name
         +city
         +stadium
-        +logo_url
     }
     class Team {
         +name
@@ -29,25 +43,23 @@ classDiagram
         +season
     }
     class Match {
-        +matchday
         +date_time
-        +venue
-        +status : scheduled | finished | postponed
+        +status
         +home_score
         +away_score
         +source : fff | manual
         +is_locked
     }
     class Standing {
-        +played, won, draw, lost
-        +goals_for, goals_against, goal_diff
         +points
         +rank
     }
     class Post {
         +caption
         +likes_count
-        +created_at
+        +manual_home_team · V1
+        +manual_away_team · V1
+        +match_label() str
     }
     class PostMedia {
         +media_type : photo | video
@@ -56,17 +68,12 @@ classDiagram
     }
     class Comment {
         +content
-        +is_edited
     }
     class Like
-    class CommentLike
     class Follow
     class Block
     class Report {
-        +reason
-    }
-    class CommentReport {
-        +reason
+        +reason : spam, inappropriate, harassment, other, minor_image · V1
     }
     class Conversation {
         +other_user(user) User
@@ -76,24 +83,29 @@ classDiagram
         +is_read
     }
 
-    Club "1" --> "*" Team : possède
-    Team "1" --> "*" Match : domicile / extérieur
-    Team "1" --> "*" Standing : classement
-    Match "0..1" --> "*" Post : illustre
-    User "1" --> "*" Post : publie
-    Post "1" *-- "1..*" PostMedia : contient
-    Post "1" *-- "*" Comment : reçoit
-    Comment "0..1" --> "*" Comment : réponses
-    User "1" --> "*" Comment : écrit
-    Post "1" *-- "*" Like
-    User "1" --> "*" Like
-    Comment "1" *-- "*" CommentLike
-    User "1" --> "*" Follow : suit / est suivi
-    User "1" --> "*" Block : bloque / est bloqué
-    Post "1" *-- "*" Report : signalé
-    Comment "1" *-- "*" CommentReport : signalé
-    User "2" --> "*" Conversation : participe
-    Conversation "1" *-- "*" Message : contient
-    User "1" --> "*" Message : envoie
-    User "1" *-- "*" PasswordResetToken
-    User "1" *-- "*" DailyActivity : actif le
+    Club "1" *-- "0..*" Team : possède
+    Team "1" <-- "0..*" Match : home_team
+    Team "1" <-- "0..*" Match : away_team
+    Team "1" *-- "0..*" Standing : classement
+    Match "0..1" <-- "0..*" Post : match
+    User "1" <-- "0..*" Post : author
+    Post "1" *-- "1..*" PostMedia : medias
+    Post "1" *-- "0..*" Comment : comments
+    Comment "0..1" <-- "0..*" Comment : parent
+    User "1" <-- "0..*" Comment : author
+    Post "1" *-- "0..*" Like : likes
+    User "1" <-- "0..*" Like : user
+    User "1" <-- "0..*" Follow : follower
+    User "1" <-- "0..*" Follow : following
+    User "1" <-- "0..*" Block : blocker
+    User "1" <-- "0..*" Block : blocked
+    Post "1" *-- "0..*" Report : reports
+    User "1" <-- "0..*" Report : reporter
+    User "1" <-- "0..*" Conversation : user1
+    User "1" <-- "0..*" Conversation : user2
+    Conversation "1" *-- "0..*" Message : messages
+    User "1" <-- "0..*" Message : sender
+    User "1" *-- "0..*" PasswordResetToken
+    User "1" *-- "0..*" EmailVerificationCode
+    User "1" *-- "0..*" DeviceToken
+    User "1" *-- "0..*" DailyActivity

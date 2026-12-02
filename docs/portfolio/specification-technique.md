@@ -2,6 +2,21 @@
 
 Projet Portfolio de fin d'année — Holberton School · Malik Bouanani
 
+## Résumé du projet
+
+**Foot Connect Occitanie** est une application mobile (iOS et Android) qui réunit, pour le football amateur en Occitanie, les calendriers, scores et classements de chaque poule (U14 à Seniors), et les photos et vidéos des matchs publiées par les parents, joueurs et supporters. Un back-office web permet à l'administrateur de gérer les données sportives et de modérer les contenus.
+
+**Où en est le projet (01/12/2026) :** le MVP est en production, publié sur l'App Store et le Google Play Store, avec plus de 100 comptes. L'API Django tourne sur un serveur VPS (footconnect-occitanie.fr), les médias sont stockés sur Cloudflare R2.
+
+**Évolution du périmètre :** la synchronisation automatique avec l'API de la FFF, prévue à l'origine, est **abandonnée**. L'API est bloquée depuis juin 2026 et la FFF a refusé par écrit d'en ouvrir l'accès aux clubs. Les calendriers sont donc exportés depuis le site public de la FFF puis importés par une commande Django, et les scores sont saisis par l'administrateur dans le back-office. Les objectifs du projet sont adaptés en conséquence : l'enjeu n'est plus d'automatiser la récupération des données, mais de rendre leur saisie fiable et rapide.
+
+**Objectif de la période Portfolio (V1, du 02/12/2026 au Demo Day du 22/01/2027) :**
+- livrer les fonctionnalités obligatoires manquantes : vérification de l'email et changement du mot de passe ;
+- fiabiliser les publications : match obligatoire, rattachement propre aux matchs saisis à la main ;
+- renforcer la sécurité : règles CNIL sur les mots de passe, protection contre la force brute, contrôle des fichiers envoyés, protection de l'image des mineurs, sauvegardes ;
+- ajouter les notifications push si le temps le permet ;
+- documenter, tester et auditer l'ensemble avant le Demo Day.
+
 ## 0. Priorisation des fonctionnalités
 
 **Méthode de priorisation :** j'utilise la méthode MoSCoW, car elle sépare clairement ce qui est indispensable au MVP de ce qui peut attendre. Le critère principal est simple : une fonctionnalité est « Must Have » si, sans elle, un utilisateur ne peut pas suivre son match et en partager les images.
@@ -19,10 +34,11 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Page Matchs : onglets À venir, Terminés, Classement, Calendrier | Cœur du besoin : retrouver le match et le score de son équipe | Livré |
 | Filtres catégorie, poule et saison | Plus de 5 000 matchs : sans filtre, la page est inutilisable | Livré |
 | Publier un post (photos en carrousel ou vidéo) rattaché à un match : choisi dans la liste, ou saisi à la main (équipe à domicile et à l'extérieur) si le match n'y est pas | Cœur de la proposition de valeur : relier les images au match | Livré |
-| Rendre l'indication du match obligatoire, dans l'appli et sur le serveur | Obliger l’utilisateur à indiquer un match (choisi dans la liste ou créé), pour éviter les publications hors sujet. | V1 |
+| Rendre l'indication du match obligatoire et enregistrer proprement un match saisi à la main (deux équipes stockées avec le post) | Obliger l’utilisateur à indiquer un match (choisi dans la liste ou créé), pour éviter les publications hors sujet. | V1 |
 | Fil d'actualité et page détail d'un post | Voir les publications des autres | Livré |
 | Liker et commenter un post ou un commentaire et y répondre. | Interaction minimale d'un réseau social | Livré |
 | Signaler un post ou un commentaire, bloquer un utilisateur. | Éviter les posts et commentaires malveillants | Livré |
+| Protection de l'image des mineurs : suppression des données de localisation des photos, motif de signalement « droit à l'image » traité en priorité, suppression réelle des fichiers sur R2 | Appli publique montrant des joueurs de 13 à 17 ans | V1 |
 | Supprimer son compte depuis l'application | Exigé par le RGPD | Livré |
 | Back-office admin : gestion des clubs, équipes et matchs | Les données FFF doivent être importées et corrigées à la main | Livré |
 | Back-office admin : saisie et correction des scores, recalcul du classement | Un classement faux enlève toute confiance dans l'appli | Livré |
@@ -53,7 +69,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Espace club vérifié : un dirigeant gère la page de son club | Futur |
 | Repost interne d'une publication dans son fil | Futur |
 | Statistiques détaillées par équipe (buts, séries de victoires) | Futur |
-| Saisie du score d'un match par les coachs et dirigeants, validée par l'admin | Futur |
+| Saisie du score d'un match par les coachs et dirigeants, validée par l'admin | Futur (après le Demo Day) |
 | Compression des vidéos sur le téléphone avant l'envoi (envoi plus rapide en 4G, moins de stockage) | Futur |
 
 ### Won't Have for now — exclu de cette version
@@ -73,7 +89,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 
 Le MVP est complet si un utilisateur peut créer un compte, trouver le match de son équipe avec son score et son classement, publier une photo ou une vidéo liée à ce match, voir et commenter les publications des autres, signaler un contenu et supprimer son compte. De son côté, l'administrateur doit pouvoir importer les calendriers, corriger un score (le classement se met à jour) et retirer un contenu signalé.
 
-Ce MVP est **atteint pour l'usage réel** : les fonctionnalités « Must Have » qui portent le besoin des utilisateurs sont livrées et publiées sur les deux stores. Deux « Must Have » restent à livrer en V1 car elles sont exigées par Holberton : la vérification du compte par email et le changement de mot de passe. La période Portfolio porte sur toutes les fonctionnalités marquées **V1**.
+Ce MVP est **atteint pour l'usage réel** : les fonctionnalités « Must Have » qui portent le besoin des utilisateurs sont livrées et publiées sur les deux stores. Quatre « Must Have » restent à livrer en V1 : la vérification du compte par email et le changement de mot de passe (exigés par Holberton), le match obligatoire à la publication, et la protection de l'image des mineurs. La période Portfolio porte sur toutes les fonctionnalités marquées **V1**.
 
 ## 1. User stories et fonctionnalités minimales
 
@@ -119,7 +135,7 @@ Seize fonctionnalités de la liste Holberton sont déjà livrées, et une est pr
 
 Format : « En tant que [utilisateur], je veux [objectif], afin de [bénéfice] ». Chaque story renvoie à une fonctionnalité de la section 0 (priorité entre crochets). Les critères d'acceptation suivent le format « Étant donné… quand… alors… ».
 
-Le personnage cité (parent, joueur, supporter) indique à qui la fonctionnalité apporte le plus de valeur. Tous les utilisateurs connectés ont accès aux mêmes fonctionnalités, quel que soit leur rôle sportif. Seuls l'administrateur, et les coachs et dirigeants pour la saisie des scores prévue plus tard, ont des droits supplémentaires.
+Le personnage cité (parent, joueur, supporter) indique à qui la fonctionnalité apporte le plus de valeur. Tous les utilisateurs connectés ont accès aux mêmes fonctionnalités, quel que soit leur rôle sportif. Le rôle sportif choisi à l'inscription (joueur, coach, supporter, dirigeant, partenaire) est seulement affiché sur le profil : il ne donne aucun droit supplémentaire. Seul l'administrateur a des droits supplémentaires (back-office).
 
 **Compte et sécurité**
 
@@ -236,11 +252,18 @@ En tant qu'administrateur, je veux saisir ou corriger le score d'un match afin q
 
 - Étant donné un match, quand je saisis le score, alors le match passe en « terminé », il est verrouillé et le classement de la poule est recalculé.
 
-**US17 — Proposer le score de mon match** [Should, V1]
-En tant que coach, je veux saisir le score du match de mon équipe afin que les résultats soient publiés rapidement, sans attendre l'administrateur.
+**US17 — Proposer le score de mon match** [Could, après le Demo Day : hors V1]
+En tant que coach, je veux proposer le score du match de mon équipe afin que les résultats soient publiés plus vite.
 
-- Étant donné que mon compte est « coach » ou « dirigeant », quand je propose un score pour un match terminé de mon équipe, alors il apparaît « en attente de validation » dans le back-office.
-- Étant donné que l'administrateur valide le score, alors il s'affiche dans l'appli et le classement est recalculé.
+Cette user story est conservée comme piste d'amélioration mais **n'est pas développée en V1** : elle demanderait de vérifier qu'un coach appartient bien au club concerné, ce qui n'est pas possible sans les données de la FFF. Elle n'apparaît donc ni dans les diagrammes, ni dans le modèle de données, ni dans les contrats d'API de la V1.
+
+**US19 — Protéger l'image de mon enfant** [Must, V1]
+En tant que parent, je veux que les photos publiées ne révèlent pas où vit mon enfant et qu'un contenu le montrant sans accord soit retiré vite, afin de protéger mon enfant mineur.
+
+- Étant donné que je publie une photo, quand elle est envoyée, alors ses métadonnées (position GPS, modèle du téléphone) sont supprimées sur le téléphone avant l'envoi.
+- Étant donné une publication montrant un mineur sans accord, quand je la signale avec le motif « Droit à l'image / mineur », alors le signalement apparaît en tête de la modération et doit être traité en moins de 24 heures.
+- Étant donné qu'une publication ou un compte est supprimé, alors ses photos et vidéos sont aussi supprimées du stockage Cloudflare R2 et ne sont plus accessibles, même avec leur adresse.
+- Étant donné que je m'inscris, alors je dois confirmer avoir 15 ans ou plus, ou avoir l'accord de mes parents (majorité numérique en France).
 
 **US18 — Modérer et suivre l'activité** [Must]
 En tant qu'administrateur, je veux traiter les signalements et suivre l'utilisation de l'appli afin de garder une communauté sûre et de mesurer son adoption.
@@ -260,7 +283,8 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Protection contre l'injection SQL | Toutes les requêtes passent par l'ORM de Django, qui utilise des requêtes paramétrées. Aucune requête SQL écrite à la main (aucun `raw()`, `execute()` ni `extra()` dans le code). Les entrées sont validées par les serializers de Django REST Framework | En place | Recherche de `raw(`, `execute(` dans le dépôt : aucun résultat |
 | Hachage des mots de passe | Algorithme PBKDF2-SHA256 de Django, avec un sel unique par utilisateur et plus d'un million d'itérations. Les codes de réinitialisation expirent après 15 minutes | En place | Colonne `password` de la table `users_user` : format `pbkdf2_sha256$…` |
 | Chiffrement en transit | HTTPS (TLS) pour toutes les communications entre l'appli, le back-office et l'API, ainsi qu'avec Cloudflare R2 et Resend | En place | Navigateur : cadenas valide sur footconnect-occitanie.fr |
-| Chiffrement au repos | Photos et vidéos chiffrées en AES-256 par Cloudflare R2. Les clés et secrets (clé Django, accès R2, clé Resend, base de données) sont dans un fichier `.env` sur le serveur, jamais dans le code. Sauvegardes de la base chiffrées en AES-256 (GPG) avant envoi hors du serveur | En place (médias, secrets) /V1 (sauvegardes) | `.env` présent dans `.gitignore` ; aucun secret dans l'historique Git |
+| Chiffrement au repos | Photos et vidéos chiffrées en AES-256 par Cloudflare R2 ; sauvegardes de la base chiffrées en AES-256 (GPG) avant envoi hors du serveur (V1). La base PostgreSQL du VPS n'est pas chiffrée au niveau du disque : elle est protégée par l'accès au serveur (pare-feu, SSH par clé) et ne contient aucun mot de passe en clair (hachés) | En place (médias) / V1 (sauvegardes) | Réglages du bucket R2 ; fichier de sauvegarde illisible sans la clé |
+| Gestion des secrets | Les secrets (clé Django, clés R2, clé Resend, mot de passe de la base) sont dans un fichier `.env` sur le serveur, **en clair** : ce n'est pas du chiffrement. Ils sont protégés en étant hors du code et hors de Git (`.gitignore`), et le fichier n'est lisible que par le compte qui fait tourner l'API (`chmod 600`, V1). En V1, rotation des clés si une fuite est suspectée | En place (hors Git) / V1 (droits du fichier) | `.env` absent de l'historique Git ; `ls -l .env` affiche `-rw-------` |
 | HTTPS obligatoire | Certificat Let's Encrypt renouvelé automatiquement (Certbot). Nginx redirige tout le trafic HTTP vers HTTPS (code 301) | En place | `http://footconnect-occitanie.fr` renvoie un 301 vers `https://` |
 | Cookies sécurisés et HSTS | L'appli s'authentifie par jeton JWT (pas de cookie). Pour l'admin Django : cookies `Secure` et `HttpOnly`, en-tête HSTS d'un an, en-têtes anti-clickjacking et anti-sniffing | V1 | En-têtes de réponse visibles dans les outils développeur du navigateur |
 | Recommandations CNIL sur les mots de passe | 12 caractères minimum avec au moins 3 types de caractères (majuscule, minuscule, chiffre, caractère spécial), refus des mots de passe courants ; mêmes règles à l'inscription, à la réinitialisation et au changement de mot de passe | V1 (aujourd'hui : 8 caractères à l'inscription, 6 à la réinitialisation) | Tests automatiques sur chaque formulaire |
@@ -275,11 +299,14 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Autorisation | Dans l'appli, tous les écrans exigent d'être connecté. Côté API, toutes les routes exigent un jeton, sauf l'inscription, la connexion, la réinitialisation du mot de passe et la lecture des matchs, classements et posts (données publiques). Les routes d'administration vérifient le rôle `admin` (réponse 403 sinon). Un utilisateur ne peut supprimer que ses propres posts et commentaires. | En place |
 | Autorisation (correctifs) | Modification d'un commentaire réservée à son auteur ; email retiré du profil public (bugs B03 et B04, section 7.11) | Corrigé, testé |
 | Envoi de fichiers | Le téléphone envoie les médias directement sur Cloudflare R2 grâce à une URL signée valable 1 heure, générée par l'API. Les clés R2 ne quittent jamais le serveur | En place |
+| Contrôle des fichiers envoyés | L'API ne signe une URL que pour les types autorisés (JPEG, PNG, HEIC, MP4, MOV) et une taille déclarée maximale (10 Mo pour une photo, 100 Mo pour une vidéo) ; le type et la taille sont inscrits dans la signature, donc R2 refuse un fichier différent ; nom aléatoire rangé dans un dossier par utilisateur (`uploads/<id utilisateur>/<uuid>.<ext>`) ; à la création du post, l'API vérifie que chaque adresse de média est bien dans le dossier de l'utilisateur et que le fichier existe sur R2 avec la bonne taille | V1 |
+| Protection de l'image des mineurs | Métadonnées des photos (GPS, appareil) supprimées sur le téléphone avant l'envoi (ré-encodage de l'image) ; case « j'ai 15 ans ou plus ou l'accord de mes parents » à l'inscription ; règle sur le droit à l'image dans les CGU ; motif de signalement « Droit à l'image / mineur » affiché en premier dans la modération, objectif de traitement sous 24 h ; suppression des fichiers sur R2 quand un post ou un compte est supprimé (avatar compris) (aujourd'hui, les fichiers restent accessibles par leur adresse) | V1 (US19) |
 | Fuite d'informations | « Mot de passe oublié » répond le même message que l'email existe ou non. L'erreur de connexion ne dit pas si l'email ou le mot de passe est faux. `DEBUG` désactivé en production | En place |
 | CORS | Seuls le domaine de production et l'environnement de développement local peuvent appeler l'API depuis un navigateur | En place |
 | Serveur | Pare-feu UFW limité aux ports 22, 80 et 443 ; mises à jour de sécurité automatiques ; connexion SSH par clé | En place |
 | Serveur (renforcement) | Désactivation de la connexion SSH par mot de passe ; Fail2ban pour bannir les IP qui tentent de se connecter en boucle | V1 |
-| Données personnelles (RGPD) | Collecte minimale (nom d'utilisateur, email, avatar facultatif) ; consentement aux CGU à l'inscription ; suppression du compte et de toutes ses données depuis l'appli | En place |
+| Données personnelles (RGPD) | Collecte minimale (nom d'utilisateur, email, avatar facultatif) ; consentement aux CGU à l'inscription ; suppression du compte et de toutes ses données en base depuis l'appli (les fichiers sur R2 : V1, voir ci-dessus) | En place / V1 |
+| Permissions par rôle | Deux rôles techniques seulement : `user` et `admin`. Le rôle sportif (coach, joueur…) n'ouvre aucun droit ; la saisie des scores par les coachs n'est pas prévue en V1 | En place |
 
 ### 2.3 Performance
 
@@ -304,7 +331,8 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 ### 2.6 Intégrité des données
 
 - Un utilisateur ne peut liker un post qu'une seule fois et suivre un utilisateur qu'une seule fois (contraintes d'unicité en base).
-- Un post est rattaché à un match existant ou à deux équipes saisies à la main ; un identifiant de match inexistant est refusé (contrôle côté serveur en V1).
+- Un post est rattaché soit à un match de la base (`match_id`), soit à un match saisi à la main dont les deux équipes sont enregistrées dans le post (`manual_home_team`, `manual_away_team`) ; l'un des deux est obligatoire, et un identifiant de match inexistant est refusé (V1, contrainte en base).
+- Si un match est supprimé, ses posts sont conservés : avant la suppression, le nom des deux équipes est recopié dans les champs du match saisi à la main, pour que le post garde son contexte (V1).
 - La suppression d'un compte supprime en cascade ses posts, médias, commentaires, likes, abonnements et messages : aucune donnée orpheline.
 - Un score corrigé par l'administrateur verrouille le match, pour qu'un import ultérieur ne l'écrase pas ; le classement est recalculé à chaque nouveau score.
 - Les dates des matchs sont stockées en UTC et affichées à l'heure de Paris, dans l'appli comme dans le back-office.
@@ -404,11 +432,12 @@ Les trois diagrammes ci-dessous sont tirés du code réel de l'application. Ils 
 
 **Acteurs :**
 
-- **Visiteur** (sans compte) : s'inscrit, consulte les matchs, le classement et le calendrier.
-- **Utilisateur** (parent, joueur, supporter) : hérite des cas du visiteur ; gère son compte, publie, réagit, suit d'autres utilisateurs, envoie des messages, recherche, signale et bloque.
-- **Coach / Dirigeant** : hérite des cas de l'utilisateur ; peut en plus proposer le score de son match (V1).
-- **Administrateur** : gère les données sportives, saisit les scores, modère, consulte les statistiques et valide les scores proposés (V1).
-- **Systèmes externes** : Resend (emails de vérification et de réinitialisation), Cloudflare R2 (stockage des médias publiés), Expo Push (notifications, V1).
+- **Visiteur** (sans compte) : dans l'appli, il ne voit que les écrans de connexion. Il peut s'inscrire (CGU et confirmation d'âge), se connecter ou réinitialiser un mot de passe oublié.
+- **Utilisateur connecté** (parent, joueur, coach, supporter…) : tous ont les mêmes droits, le rôle sportif étant seulement affiché sur le profil. Il gère son compte, consulte les matchs, publie (avec le match toujours indiqué, relation « include »), réagit, suit, écrit, recherche, signale et bloque.
+- **Administrateur** : se connecte au back-office (compte `admin`), gère les données sportives, saisit les scores (le recalcul du classement est inclus), modère en traitant d'abord les signalements concernant des mineurs, bannit et consulte les statistiques.
+- **Systèmes externes** : Resend (emails de vérification et de réinitialisation), Cloudflare R2 (stockage et suppression des médias), Expo Push (notifications, V1).
+
+Il n'y a pas de relation d'héritage entre les acteurs : un visiteur qui crée un compte devient un utilisateur connecté, et l'administrateur n'utilise que le back-office. La saisie des scores par les coachs n'est pas dans la V1 (US17, après le Demo Day) et n'apparaît donc pas.
 
 Chaque cas d'utilisation correspond à une user story : par exemple « Publier des photos ou une vidéo d'un match » correspond à l'US8, « Saisir ou corriger un score » à l'US16.
 
@@ -426,7 +455,15 @@ Chaque cas d'utilisation correspond à une user story : par exemple « Publier d
 6. Le worker Celery récupère la tâche, relit tous les matchs terminés de la poule, recalcule points, victoires, nuls, défaites et buts, départage les égalités par la confrontation directe, puis met à jour le classement.
 7. Quand un supporter ouvre l'onglet Classement, l'appli appelle `GET /api/standings/` et reçoit le classement à jour, trié par rang.
 
-### 4.3 Diagramme de classes
+### 4.3 Diagramme de séquence V1 : vérification de l'email
+
+**Ce qu'il montre :** la conception de la principale fonctionnalité V1 (US2). Le compte est créé avec `email_verified = false`, un code à 6 chiffres est envoyé par Resend, et l'utilisateur doit le saisir pour pouvoir publier, commenter ou écrire. Le code est stocké haché, expire après 15 minutes et accepte 5 essais au maximum.
+
+![Diagramme de séquence : vérification de l'email](diagrammes/sequence-verification-email.png)
+
+Les autres fonctionnalités V1 suivent le même schéma de requêtes et sont décrites par leurs contrats d'API (section 6.4).
+
+### 4.4 Diagramme de classes
 
 **Ce qu'il montre :** le back-end est écrit en programmation orientée objet. Chaque table est une classe Python qui hérite de `models.Model` de Django, et `User` hérite de `AbstractUser`. Le diagramme montre les principales classes, leurs attributs, quelques méthodes et leurs relations avec les cardinalités. Il prouve que les données sont reliées de façon cohérente : un club possède des équipes, une équipe joue des matchs et a une ligne de classement, un match est illustré par des posts, un post contient des médias et reçoit des commentaires et des likes.
 
@@ -434,16 +471,16 @@ Chaque cas d'utilisation correspond à une user story : par exemple « Publier d
 
 **Points clés :**
 
-- **Composition** (losange plein) : un `PostMedia`, un `Comment` ou un `Like` n'existe pas sans son `Post` ; supprimer un post supprime ses médias, commentaires, likes et signalements.
-- **Match facultatif sur un post** (`0..1`) : un post peut être relié à un match de la base, ou à deux équipes saisies à la main (voir section 0).
+- **Une association par référence :** quand une classe pointe deux fois vers la même classe, chaque lien est dessiné et nommé séparément : `Follow` (follower, following), `Block` (blocker, blocked), `Conversation` (user1, user2), `Match` (home_team, away_team).
+- **Composition** (losange plein) : un `PostMedia`, un `Comment`, un `Like` ou un `Report` n'existe pas sans son `Post` ; supprimer un post les supprime (et, en V1, supprime aussi les fichiers sur R2).
+- **Rattachement d'un post à un match** : soit un `Match` de la base (`match`, multiplicité `0..1`), soit un match saisi à la main dont les deux équipes sont stockées dans `manual_home_team` et `manual_away_team` (V1). La méthode `match_label()` renvoie le texte à afficher dans les deux cas.
+- **Classes V1** (stéréotype «V1») : `EmailVerificationCode` (code de vérification haché) et `DeviceToken` (jeton Expo Push d'un téléphone). Attributs V1 : `User.email_verified`, `User.age_confirmed`, motif de signalement `minor_image`.
 - **Commentaires en arbre** : un commentaire peut répondre à un autre commentaire (relation de `Comment` vers lui-même).
-- **Méthodes métier** : `PasswordResetToken.is_valid()` vérifie qu'un code a moins de 15 minutes ; `Conversation.other_user(user)` renvoie l'autre participant d'une conversation.
-- **Classes regroupées par application Django** :
-  `users` (User, PasswordResetToken, DailyActivity), `clubs`, `teams`, `matches`, `standings`, `posts` (Post, PostMedia), `interactions` (Like, Comment, CommentLike, Follow, Block, Report, CommentReport) et `messaging` (Conversation, Message).
+- **Classes non dessinées pour la lisibilité** : `CommentLike` et `CommentReport`, identiques à `Like` et `Report` mais rattachées à un commentaire.
 
 ## 5. Modèle de base de données
 
-La base est une base **PostgreSQL 18** de **19 tables métier** (hors tables internes de Django). Elle est entièrement décrite par les modèles Django et créée par des migrations versionnées dans Git. Le schéma ci-dessous est tiré du code réel.
+La base est une base **PostgreSQL 18** de **19 tables métier**, plus **2 tables ajoutées en V1** (hors tables internes de Django). Elle est entièrement décrite par les modèles Django et créée par des migrations versionnées dans Git. Le schéma ci-dessous est tiré du code réel.
 
 ### 5.1 ERD — vue d'ensemble
 
@@ -477,13 +514,15 @@ Pour la lisibilité, le même schéma est découpé en trois zooms. Une table r�
 | --- | --- | --- | --- |
 | `users_user` | Comptes : email (identifiant de connexion), nom d'utilisateur, mot de passe haché, rôle (`user` ou `admin`), rôle sportif, avatar | `id` | — |
 | `users_passwordresettoken` | Codes de réinitialisation du mot de passe, valables 15 minutes | `id` | `user_id` |
+| `users_emailverificationcode` (V1) | Codes de vérification de l'email, stockés hachés, avec le nombre d'essais | `id` | `user_id` |
+| `users_devicetoken` (V1) | Jetons Expo Push des téléphones de l'utilisateur, pour les notifications | `id` | `user_id` |
 | `users_dailyactivity` | Une ligne par utilisateur et par jour d'utilisation (statistiques) | `id` | `user_id` |
 | `clubs_club` | Clubs : nom, ville, adresse du stade, logo | `id` | — |
 | `teams_team` | Équipes d'un club pour une catégorie, une poule et une saison | `id` | `club_id` |
 | `matches_match` | Matchs : date, lieu, statut, score, source (FFF ou manuel), verrouillage | `id` | `home_team_id`, `away_team_id` |
 | `standings_standing` | Une ligne de classement par équipe, catégorie, saison et poule | `id` | `team_id` |
 | `scraper_synclog` | Historique des synchronisations de données (table isolée, sans relation) | `id` | — |
-| `posts_post` | Publications : légende, nombre de likes, date | `id` | `author_id`, `match_id` (facultatif) |
+| `posts_post` | Publications : légende, nombre de likes, date ; en V1, `manual_home_team` et `manual_away_team` pour un match saisi à la main | `id` | `author_id`, `match_id` (facultatif) |
 | `posts_postmedia` | Photos et vidéos d'un post (adresse sur Cloudflare R2, ordre dans le carrousel) | `id` | `post_id` |
 | `interactions_comment` | Commentaires et réponses à un commentaire | `id` | `post_id`, `author_id`, `parent_id` (facultatif) |
 | `interactions_like` | Likes sur les posts | `id` | `user_id`, `post_id` |
@@ -504,13 +543,15 @@ Toutes les clés primaires sont des entiers 64 bits auto-incrémentés (`bigint`
 | Club → Équipes | 1 club possède 0 à N équipes | Ses équipes sont supprimées |
 | Équipe → Matchs | 1 équipe joue 0 à N matchs à domicile et 0 à N à l'extérieur ; 1 match a exactement 2 équipes | Ses matchs sont supprimés |
 | Équipe → Classement | 1 équipe a 0 à N lignes de classement (une par catégorie, saison et poule) | Ses lignes sont supprimées |
-| Match → Posts | 1 match est illustré par 0 à N posts ; 1 post est relié à 0 ou 1 match | Les posts sont **conservés**, sans match (`SET NULL`) |
+| Match → Posts | 1 match est illustré par 0 à N posts ; 1 post est relié à 0 ou 1 match de la base, sinon à deux équipes saisies à la main | Les posts sont **conservés** (`SET NULL`) ; en V1, le nom des deux équipes est d'abord recopié dans `manual_home_team` / `manual_away_team` |
 | Utilisateur → Posts | 1 utilisateur publie 0 à N posts | Ses posts sont supprimés |
 | Post → Médias | 1 post contient 1 à N médias | Ses médias sont supprimés |
 | Post → Commentaires, likes, signalements | 1 post reçoit 0 à N de chaque | Tout est supprimé |
 | Commentaire → Réponses | 1 commentaire a 0 à N réponses ; 1 réponse a 1 commentaire parent | Les réponses sont supprimées |
-| Utilisateur ↔ Utilisateur (abonnement, blocage) | Plusieurs à plusieurs, via les tables `follow` et `block` | Les liens sont supprimés |
-| Utilisateur ↔ Conversation | Chaque conversation relie exactement 2 utilisateurs ; 1 utilisateur a 0 à N conversations | Ses conversations et messages sont supprimés |
+| Utilisateur → Abonnements | Chaque ligne `follow` a **deux** clés vers l'utilisateur : `follower_id` (qui suit) et `following_id` (qui est suivi) | Les lignes où il apparaît sont supprimées |
+| Utilisateur → Blocages | Chaque ligne `block` a **deux** clés vers l'utilisateur : `blocker_id` (qui bloque) et `blocked_id` (qui est bloqué) | Les lignes où il apparaît sont supprimées |
+| Utilisateur → Conversations | Chaque conversation a **deux** clés vers l'utilisateur : `user1_id` et `user2_id` ; 1 utilisateur a 0 à N conversations dans chaque rôle | Ses conversations et leurs messages sont supprimés |
+| Utilisateur → Codes et appareils (V1) | 1 utilisateur a 0 à N codes de vérification et 0 à N téléphones enregistrés | Supprimés |
 | Conversation → Messages | 1 conversation contient 0 à N messages | Ses messages sont supprimés |
 
 ### 5.4 Choix importants
@@ -533,8 +574,21 @@ Certaines règles sont aujourd'hui vérifiées dans le code de l'API, mais pas e
 - une équipe ne peut pas jouer contre elle-même (`home_team_id` différent de `away_team_id`) ;
 - un utilisateur ne peut pas se suivre ni se bloquer lui-même (déjà refusé par l'API) ;
 - une seule conversation par paire d'utilisateurs, quel que soit l'ordre (déjà géré par l'API) ;
-- un post doit avoir un match ou deux équipes saisies (voir section 0) ;
+- un post doit avoir soit un `match_id`, soit les deux champs `manual_home_team` et `manual_away_team` remplis (contrainte `CHECK`) ;
 - un index sur `matches_match (category, season, group_name, date_time)` pour accélérer la page Matchs, la requête la plus fréquente.
+
+### 5.6 Évolutions du modèle en V1
+
+| Changement | Table | Pourquoi |
+| --- | --- | --- |
+| `email_verified` (booléen, faux par défaut ; vrai pour les comptes existants) | `users_user` | Vérification de l'email (US2) |
+| `age_confirmed` (booléen) | `users_user` | Confirmation 15 ans ou accord parental (US19) |
+| Nouvelle table `users_emailverificationcode` | — | Code haché, date de création, nombre d'essais |
+| Nouvelle table `users_devicetoken` | — | Jeton Expo Push unique par téléphone (notifications, US14) |
+| `manual_home_team`, `manual_away_team` (texte, facultatifs) | `posts_post` | Stocker proprement un match saisi à la main, au lieu de l'ajouter à la légende comme aujourd'hui |
+| Motif `minor_image` | `interactions_report`, `interactions_commentreport` | Signalement prioritaire « droit à l'image / mineur » (US19) |
+
+Chaque changement fait l'objet d'une migration Django, testée en local et dans l'intégration continue avant d'être appliquée en production.
 
 ## 6. Documentation des API
 
@@ -640,7 +694,12 @@ Cette section permet à un autre développeur d'utiliser l'API sans lire le code
 | PATCH | `/auth/admin/users/{id}/` | Bannir / réactiver (`action`: `ban` ou `unban`) | Admin |
 | DELETE | `/auth/admin/users/{id}/` | Supprimer un utilisateur | Admin |
 | GET | `/admin/stats/` | Statistiques d'utilisation | Admin |
-| POST, GET | `/scraper/sync`, `/scraper/status`, `/scraper/logs` | Ancienne synchronisation automatique FFF (inactive depuis le refus de la FFF) | Admin |
+| POST, GET | `/scraper/sync`, `/scraper/status`, `/scraper/logs` | Ancienne synchronisation automatique FFF : désactivée en V1 | Admin |
+| POST | `/auth/verify-email/` | Valider son email avec le code reçu (V1) | Connecté |
+| POST | `/auth/resend-verification/` | Recevoir un nouveau code de vérification (V1) | Connecté |
+| POST | `/auth/change-password/` | Changer son mot de passe (V1) | Connecté |
+| POST | `/devices/` | Enregistrer le téléphone pour les notifications (V1) | Connecté |
+| DELETE | `/devices/{expo_push_token}/` | Ne plus recevoir de notifications sur ce téléphone, par exemple à la déconnexion (V1) | Connecté |
 
 ### 6.3 Détail des endpoints principaux
 
@@ -886,16 +945,124 @@ Un utilisateur qui n'est pas participant reçoit **403** ; une conversation inex
 }
 ```
 
-### 6.4 API et services externes
+### 6.4 Contrats des nouvelles fonctionnalités (V1)
+
+Ces routes ne sont pas encore développées : leur contrat est fixé avant le code, et les tests automatiques seront écrits à partir de ces exemples. Toutes renvoient les erreurs au format V1 : `{ "code": "…", "detail": "…" }`, en français.
+
+#### Inscription — `POST /api/auth/register/` (modifiée en V1)
+
+**Accès :** public. **Corps :** `username`, `email`, `password` (12 caractères minimum, 3 types de caractères, pas trop courant), `accepted_terms` (doit valoir `true`), `age_confirmed` (doit valoir `true` : 15 ans ou plus, ou accord parental). Le compte est créé avec `email_verified = false` et un code est envoyé par email.
+
+**201 Created**
+
+```json
+{
+  "user": { "id": 104, "username": "sophie_m", "email": "sophie@example.com", "email_verified": false },
+  "access": "eyJhbGciOi…", "refresh": "eyJhbGciOi…"
+}
+```
+
+**400 Bad Request :** `{ "code": "VALIDATION_ERROR", "detail": "Le mot de passe doit contenir au moins 12 caractères et 3 types de caractères." }` · `{ "code": "TERMS_NOT_ACCEPTED", "detail": "Tu dois accepter les conditions d'utilisation." }` · `{ "code": "AGE_NOT_CONFIRMED", "detail": "Tu dois avoir 15 ans ou l'accord de tes parents." }`
+
+#### Vérifier son email — `POST /api/auth/verify-email/`
+
+**Accès :** connecté. **Corps :** `{ "code": "482913" }`. Le code est valable 15 minutes, 5 essais au maximum.
+
+**200 OK :** `{ "email_verified": true }`
+
+| Code | Corps | Cas |
+| --- | --- | --- |
+| 400 | `{ "code": "INVALID_CODE", "detail": "Code incorrect." }` | Code faux (le compteur d'essais augmente) |
+| 400 | `{ "code": "CODE_EXPIRED", "detail": "Code expiré. Demande un nouveau code." }` | Plus de 15 minutes |
+| 409 | `{ "code": "ALREADY_VERIFIED", "detail": "Ton email est déjà vérifié." }` | Compte déjà vérifié |
+| 429 | `{ "code": "TOO_MANY_ATTEMPTS", "detail": "Trop d'essais. Demande un nouveau code." }` | 5 codes faux |
+
+#### Renvoyer un code — `POST /api/auth/resend-verification/`
+
+**Accès :** connecté, sans corps. L'ancien code est invalidé. Limité à une demande par minute.
+
+**200 OK :** `{ "detail": "Un nouveau code a été envoyé." }` · **429 :** `{ "code": "RATE_LIMITED", "detail": "Attends une minute avant de demander un nouveau code." }`
+
+**Règle commune :** tant que `email_verified` vaut `false`, `POST /posts/`, `POST /posts/{id}/comments/` et `POST /conversations/{id}/messages/` renvoient **403** `{ "code": "EMAIL_NOT_VERIFIED", "detail": "Vérifie ton email pour publier." }`. Les comptes créés avant la V1 sont marqués vérifiés.
+
+#### Changer son mot de passe — `POST /api/auth/change-password/`
+
+**Accès :** connecté. **Corps :**
+
+```json
+{ "old_password": "Football2026!", "new_password": "NouveauMotDePasse2027!" }
+```
+
+**200 OK** — les anciens jetons de rafraîchissement sont invalidés et de nouveaux jetons sont renvoyés, pour déconnecter les autres appareils :
+
+```json
+{ "detail": "Mot de passe modifié.", "access": "eyJhbGciOi…", "refresh": "eyJhbGciOi…" }
+```
+
+**400 :** `{ "code": "WRONG_PASSWORD", "detail": "Ancien mot de passe incorrect." }` · `{ "code": "VALIDATION_ERROR", "detail": "Le nouveau mot de passe doit contenir au moins 12 caractères et 3 types de caractères." }` · **429** après 5 échecs en une minute.
+
+#### Enregistrer un téléphone pour les notifications — `POST /api/devices/`
+
+**Accès :** connecté. Appelé par l'appli après que l'utilisateur a accepté les notifications. **Corps :**
+
+```json
+{ "expo_push_token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "platform": "ios" }
+```
+
+**201 Created :** `{ "id": 12, "platform": "ios" }` (200 si le jeton était déjà enregistré pour cet utilisateur ; un jeton enregistré par un autre compte lui est réattribué, car le téléphone a changé de compte). **400 :** `{ "code": "INVALID_TOKEN", "detail": "Jeton de notification invalide." }`
+
+`DELETE /api/devices/{expo_push_token}/` (connecté) renvoie **204** ; l'appli l'appelle à la déconnexion.
+
+**Envoi des notifications (côté serveur) :** à chaque like, commentaire, message ou nouvel abonné, l'API place une tâche Celery qui appelle Expo Push pour les téléphones du destinataire. Aucune notification n'est envoyée pour sa propre action, ni entre utilisateurs qui se bloquent. Les jetons refusés par Expo (`DeviceNotRegistered`) sont supprimés. Contenu envoyé :
+
+```json
+{ "to": "ExponentPushToken[…]", "title": "Nouveau commentaire", "body": "lucas_t a commenté ta publication", "data": { "type": "comment", "post_id": 42 } }
+```
+
+#### Publier un post — `POST /api/posts/` (modifiée en V1)
+
+**Accès :** connecté et email vérifié. **Corps :** `caption`, `medias` (1 à 10 éléments), et **soit** `match_id`, **soit** `manual_home_team` et `manual_away_team`. Chaque `media_url` doit avoir été obtenue par `/media/presign/` pour cet utilisateur.
+
+```json
+{
+  "manual_home_team": "FC Lauragais",
+  "manual_away_team": "US Revel",
+  "caption": "Tournoi U15 du dimanche",
+  "medias": [ { "media_type": "photo", "media_url": "https://pub-….r2.dev/uploads/104/3f2a….jpg" } ]
+}
+```
+
+**201 Created :** le post, avec `match_info` (match de la base) ou `manual_match` (`{ "home_team": "FC Lauragais", "away_team": "US Revel" }`).
+
+| Code | Corps | Cas |
+| --- | --- | --- |
+| 400 | `{ "code": "MATCH_REQUIRED", "detail": "Choisis un match ou indique les deux équipes." }` | Ni match, ni équipes |
+| 400 | `{ "code": "INVALID_MEDIA", "detail": "Ce média n'a pas été envoyé depuis ton compte." }` | Adresse hors du dossier de l'utilisateur, ou fichier absent de R2 |
+| 404 | `{ "code": "MATCH_NOT_FOUND", "detail": "Match introuvable." }` | `match_id` inexistant |
+| 403 | `{ "code": "EMAIL_NOT_VERIFIED", … }` | Email non vérifié |
+
+#### Obtenir une URL d'envoi — `POST /api/media/presign/` (modifiée en V1)
+
+**Accès :** connecté. **Corps :** `{ "content_type": "image/jpeg", "file_size": 2480312 }`. Types acceptés : `image/jpeg`, `image/png`, `image/heic`, `video/mp4`, `video/quicktime` ; taille maximale 10 Mo pour une photo, 100 Mo pour une vidéo. Le type et la taille sont inscrits dans la signature : R2 refuse un fichier différent.
+
+**200 OK :** `{ "upload_url": "https://…r2.cloudflarestorage.com/…/uploads/104/<uuid>.jpg?X-Amz-Signature=…", "public_url": "https://pub-….r2.dev/uploads/104/<uuid>.jpg", "expires_in": 3600 }`
+
+**400 :** `{ "code": "UNSUPPORTED_TYPE", "detail": "Seules les photos (JPEG, PNG, HEIC) et vidéos (MP4, MOV) sont acceptées." }` · `{ "code": "FILE_TOO_LARGE", "detail": "La vidéo ne doit pas dépasser 100 Mo." }`
+
+#### Signaler — `POST /api/posts/{id}/report/` (modifiée en V1)
+
+Nouveau motif `minor_image` (« Droit à l'image / mineur »). Ces signalements sont renvoyés en premier par `GET /api/reports/`, avec `"priority": "high"`.
+
+### 6.5 API et services externes
 
 | Service | Utilisation | Appel | Authentification | Données échangées |
 | --- | --- | --- | --- | --- |
 | Cloudflare R2 | Stockage des photos et vidéos | L'API génère une URL signée (bibliothèque `boto3`, API compatible S3) ; l'appli fait un `PUT` direct du fichier ; les médias sont lus via l'URL publique du bucket | Clés d'accès R2 dans le `.env` du serveur ; le téléphone ne reçoit qu'une URL signée valable 1 heure | Fichier (image ou vidéo) ; nom de fichier aléatoire (UUID) |
 | Resend | Envoi des emails (codes de réinitialisation ; vérification du compte en V1) | `POST https://api.resend.com/emails` depuis le serveur, délai maximal 10 s | Clé API dans le `.env` (`Authorization: Bearer`) | Adresse email du destinataire, sujet, contenu HTML avec le code |
-| Expo Push (V1) | Notifications sur iOS et Android | `POST https://exp.host/--/api/v2/push/send` depuis le serveur | Jeton de notification de chaque téléphone, enregistré à la connexion | Jeton du téléphone, titre, texte, données de navigation |
+| Expo Push (V1) | Notifications sur iOS et Android | `POST https://exp.host/--/api/v2/push/send` depuis une tâche Celery | Jeton Expo de chaque téléphone, enregistré par `POST /devices/` (section 6.4) | Jeton du téléphone, titre, texte, données de navigation |
 | FFF | Source des calendriers et résultats officiels | Aucun appel automatique : la FFF a refusé l'accès à ses API. Les calendriers sont exportés depuis son site public puis importés avec `python manage.py import_calendar <fichier>` | — | Fichier texte : journée, date, équipes, score |
 
-### 6.5 Défauts détectés pendant la documentation (à corriger en V1)
+### 6.6 Défauts détectés pendant la documentation (à corriger en V1)
 
 Documenter l'API en l'appelant réellement a révélé plusieurs points :
 
@@ -959,7 +1126,7 @@ Règles : un commit = un changement cohérent ; référence à l'issue en fin de
 
 ### 7.4 Gestion des tâches et lien avec le code
 
-- Chaque fonctionnalité V1 et chaque bug devient une **issue GitHub**, avec une étiquette (`feature`, `bug`, `security`, `test`, `docs`) et sa priorité MoSCoW.
+- Chaque fonctionnalité V1 et chaque bug devient une **issue GitHub**, avec ses étiquettes (`frontend`, `backend`, `database`, `api`, `ui-ux`, `admin`, `testing`, `security`, `documentation`, `deployment`, `bug`), sa fonctionnalité et sa priorité MoSCoW.
 - Les issues sont suivies dans un tableau **GitHub Projects** à 4 colonnes : À faire, En cours, En revue, Fait.
 - La branche porte le numéro de l'issue, la pull request contient `Closes #<numéro>` : à la fusion, GitHub ferme l'issue et déplace la carte en « Fait ». On remonte ainsi d'une ligne de code à la user story qui l'a motivée.
 
@@ -1057,7 +1224,7 @@ Résultats des 87 tests: https://github.com/malik31200/foot-connect-occitanie/bl
 - **Appli mobile et back-office :** pas de tests automatiques d'interface. Couverts par le plan de tests manuels ; des tests de composants (Jest + React Native Testing Library) sont prévus en V1 pour les écrans de connexion et de publication.
 - **Envoi réel vers Cloudflare R2 et Resend :** simulé dans les tests ; vérifié par les tests manuels M07, M11 et M12.
 - **Ancien module de synchronisation FFF** (`scraper/client.py`, `scraper/tasks.py`) : peu couvert (21 à 50 %), car abandonné depuis le refus de la FFF ; il sera supprimé.
-- **Fonctionnalités V1** (vérification email, notifications, saisie des scores par les coachs) : leurs tests seront écrits avec elles.
+- **Fonctionnalités V1** (vérification email, changement de mot de passe, match obligatoire, contrôle des fichiers, notifications) : leurs tests seront écrits à partir des contrats de la section 6.4, avec le code.
 
 ### 7.11 Bugs trouvés pendant les tests
 
@@ -1149,7 +1316,7 @@ L'identité visuelle a été conservée (couleurs, polices, barre de navigation,
 | Écran | Dans la maquette | Dans l'appli | Pourquoi |
 | --- | --- | --- | --- |
 | Connexion | Bouton « Continuer en mode démo » | Supprimé ; ajout de « Mot de passe oublié » et de l'affichage du mot de passe | Pas de contenu sans compte ; demandes des utilisateurs |
-| Inscription | Prénom, nom, pseudo, email, mot de passe, club favori | Pseudo, email, mot de passe, rôle sportif (joueur, coach, supporter…), CGU | Inscription plus rapide ; le rôle sert à adapter l'appli (coachs en V1) |
+| Inscription | Prénom, nom, pseudo, email, mot de passe, club favori | Pseudo, email, mot de passe, rôle sportif (joueur, coach, supporter…), CGU | Inscription plus rapide ; le rôle est affiché sur le profil, sans droit particulier |
 | Fil | Badge « LIVE », légende avec le match | Loupe de recherche ajoutée, badge LIVE retiré | Pas de direct dans le périmètre ; la recherche est devenue nécessaire avec le nombre de posts |
 | Matchs | Catégories U16 / U17 / U18 | Toutes les catégories importées (U14 à Seniors, Régional 1 à 3, féminines), logos des clubs, adresse du stade | Les vrais calendriers FFF couvrent bien plus de compétitions |
 | Publier | Liste de matchs unique, une zone photo et une zone vidéo | Choix de la catégorie puis de la poule, plusieurs photos (carrousel), saisie manuelle des équipes si le match n'est pas dans la liste | Plus de 5 000 matchs : la liste unique était inutilisable ; certains matchs manquent dans les calendriers |

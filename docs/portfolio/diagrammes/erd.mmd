@@ -5,13 +5,17 @@ erDiagram
     USER ||--o{ COMMENT_LIKE : "donne"
     USER ||--o{ FOLLOW : "suit (follower)"
     USER ||--o{ FOLLOW : "est suivi (following)"
-    USER ||--o{ BLOCK : "bloque / est bloqué"
+    USER ||--o{ BLOCK : "bloque (blocker)"
+    USER ||--o{ BLOCK : "est bloqué (blocked)"
     USER ||--o{ REPORT : "signale"
     USER ||--o{ COMMENT_REPORT : "signale"
-    USER ||--o{ CONVERSATION : "participe (user1 / user2)"
+    USER ||--o{ CONVERSATION : "participe (user1)"
+    USER ||--o{ CONVERSATION : "participe (user2)"
     USER ||--o{ MESSAGE : "envoie"
     USER ||--o{ PASSWORD_RESET_TOKEN : "demande"
     USER ||--o{ DAILY_ACTIVITY : "actif le"
+    USER ||--o{ EMAIL_VERIFICATION_CODE : "reçoit (V1)"
+    USER ||--o{ DEVICE_TOKEN : "enregistre (V1)"
     CLUB ||--o{ TEAM : "possède"
     TEAM ||--o{ MATCH : "reçoit (home_team)"
     TEAM ||--o{ MATCH : "se déplace (away_team)"
@@ -36,12 +40,28 @@ erDiagram
         varchar avatar_url
         varchar club_name
         bool is_active
+        bool email_verified "V1"
+        bool age_confirmed "V1"
         timestamp date_joined
     }
     PASSWORD_RESET_TOKEN {
         bigint id PK
         bigint user_id FK
         varchar code "6 chiffres"
+        timestamp created_at
+    }
+    EMAIL_VERIFICATION_CODE {
+        bigint id PK
+        bigint user_id FK
+        varchar code_hash "V1 : code haché"
+        int attempts
+        timestamp created_at
+    }
+    DEVICE_TOKEN {
+        bigint id PK
+        bigint user_id FK
+        varchar expo_push_token UK "V1"
+        varchar platform "ios | android"
         timestamp created_at
     }
     DAILY_ACTIVITY {
@@ -102,7 +122,9 @@ erDiagram
     POST {
         bigint id PK
         bigint author_id FK
-        bigint match_id FK "nullable"
+        bigint match_id FK "nullable : match de la base"
+        varchar manual_home_team "V1 : match saisi à la main"
+        varchar manual_away_team "V1"
         text caption
         int likes_count
         timestamp created_at
@@ -147,7 +169,7 @@ erDiagram
         bigint id PK
         bigint reporter_id FK "UK avec post_id"
         bigint post_id FK
-        varchar reason "spam | inappropriate | harassment | other"
+        varchar reason "spam | inappropriate | harassment | other | minor_image (V1)"
     }
     COMMENT_REPORT {
         bigint id PK
