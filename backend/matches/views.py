@@ -1,16 +1,11 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from config.permissions import require_admin
 from .models import Match
 from .serializers import MatchSerializer
 from standings.tasks import recalcul_standing
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
-
-
-
-def is_admin(user):
-    return user.is_authenticated and user.role == 'admin'
 
 
 class MatchViewSet(viewsets.ModelViewSet):
@@ -41,29 +36,21 @@ class MatchViewSet(viewsets.ModelViewSet):
         return queryset
     
     def create(self, request, *args, **kwargs):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         return super().create(request, *args, **kwargs)
     
     def update(self, request, *args, **kwargs):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         return super().update(request, *args, **kwargs)
     
     def destroy(self, request, *args, **kwargs):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         return super().destroy(request, *args, **kwargs)
     
     @action(detail=True, methods=['patch'])
     def result(self, request, pk=None):
         # PATCH /api/matches/{id}/result — admin only
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
             
         match = self.get_object()
         match.home_score = request.data.get('home_score', match.home_score)
@@ -76,9 +63,7 @@ class MatchViewSet(viewsets.ModelViewSet):
     
     @action(detail=True, methods=['patch'])
     def unlock(self, request, pk=None):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         match = self.get_object()
         match.is_locked = False
         match.save()
@@ -87,8 +72,7 @@ class MatchViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'])
     def fill_venues(self, request):
         """Remplit les venues manquantes depuis le stade du club de l'équipe domicile."""
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         matches = Match.objects.filter(venue__isnull=True) | Match.objects.filter(venue='')
         filled = 0
         for match in matches:

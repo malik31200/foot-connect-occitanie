@@ -5,4 +5,10 @@ const client = axios.create({
     timeout: 30000,
 })
 
+// Message à afficher pour une erreur
+export function getErrorMessage(e, fallback = 'Une erreur est survenue.') {
+    if (!e.response) return 'Erreur réseau. Vérifie ta connexion.'
+    return e.response.data?.detail || fallback
+}
+
 export default client

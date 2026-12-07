@@ -9,6 +9,8 @@ from django.conf import settings
 from .models import User, PasswordResetToken
 from .serializers import RegisterSerializer, UserSerializer, UserProfileSerializer, UpdateProfileSerializer
 from interactions.models import Follow, Block
+from config.exceptions import ApiError
+from config.permissions import require_admin
 import secrets
 import requests as http_requests
 
@@ -50,10 +52,9 @@ class RegisterView(APIView):
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
-        if serializer.is_valid():
-            user = serializer.save()
-            return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
@@ -63,10 +64,7 @@ class LoginView(APIView):
         password = request.data.get('password')
         user = authenticate(request, username=email, password=password)
         if user is None:
-            return Response(
-                {'detail': 'Email ou mot de passe incorrect.'},
-                status=status.HTTP_401_UNAUTHORIZED
-            )
+            raise ApiError('INVALID_CREDENTIALS', 'Email ou mot de passe incorrect.', 401)
         refresh = RefreshToken.for_user(user)
         return Response({
             'access': str(refresh.access_token),
@@ -85,13 +83,12 @@ class MeView(APIView):
 
     def patch(self, request):
         serializer = UpdateProfileSerializer(request.user, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            data = UserSerializer(request.user).data
-            data['followers_count'] = request.user.followers.count()
-            data['following_count'] = request.user.following.count()
-            return Response(data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        data = UserSerializer(request.user).data
+        data['followers_count'] = request.user.followers.count()
+        data['following_count'] = request.user.following.count()
+        return Response(data)
 
     def delete(self, request):
         request.user.delete()
@@ -104,7 +101,7 @@ class ForgotPasswordView(APIView):
     def post(self, request):
         email = request.data.get('email', '').strip().lower()
         if not email:
-            return Response({'detail': 'Email requis.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('VALIDATION_ERROR', 'Email requis.')
 
         try:
             user = User.objects.get(email=email)
@@ -129,20 +126,21 @@ class ResetPasswordView(APIView):
         new_password = request.data.get('new_password', '')
 
         if not all([email, code, new_password]):
-            return Response({'detail': 'Tous les champs sont requis.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('VALIDATION_ERROR', 'Tous les champs sont requis.')
 
         if len(new_password) < 6:
-            return Response({'detail': 'Le mot de passe doit faire au moins 6 caractères.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('VALIDATION_ERROR', 'Le mot de passe doit faire au moins 6 caractères.')
 
         try:
             user = User.objects.get(email=email)
             token = PasswordResetToken.objects.get(user=user, code=code)
+
         except (User.DoesNotExist, PasswordResetToken.DoesNotExist):
-            return Response({'detail': 'Code invalide.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('INVALID_CODE', 'Code invalide.')
 
         if not token.is_valid():
             token.delete()
-            return Response({'detail': 'Code expiré. Demande un nouveau code.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('CODE_EXPIRED', 'Code expiré. Demande un nouveau code.')
 
         user.set_password(new_password)
         user.save()
@@ -208,8 +206,7 @@ class AdminUserListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not (request.user.is_authenticated and request.user.role == 'admin'):
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=403)
+        require_admin(request.user)
         users = User.objects.all().order_by('-date_joined')
         data = [{
             'id': u.id, 'username': u.username, 'email': u.email,
@@ -225,11 +222,10 @@ class AdminUserActionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, user_id):
-        if not (request.user.is_authenticated and request.user.role == 'admin'):
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=403)
+        require_admin(request.user)
         user = get_object_or_404(User, id=user_id)
         if user == request.user:
-            return Response({'detail': 'Impossible de se modifier soi-même.'}, status=400)
+            raise ApiError('SELF_ACTION', 'Impossible de se modifier soi-même.')
         action = request.data.get('action')
         if action == 'ban':
             user.is_active = False
@@ -239,14 +235,13 @@ class AdminUserActionView(APIView):
             user.is_active = True
             user.save()
             return Response({'detail': f'{user.username} réactivé.', 'is_active': True})
-        return Response({'detail': 'Action inconnue.'}, status=400)
+        raise ApiError('VALIDATION_ERROR', 'Action inconnue.')
 
     def delete(self, request, user_id):
-        if not (request.user.is_authenticated and request.user.role == 'admin'):
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=403)
+        require_admin(request.user)
         user = get_object_or_404(User, id=user_id)
         if user == request.user:
-            return Response({'detail': 'Impossible de se supprimer soi-même.'}, status=400)
+            raise ApiError('SELF_ACTION', 'Impossible de se supprimer soi-même.')
         username = user.username
         user.delete()
         return Response({'detail': f'Utilisateur {username} supprimé.'})

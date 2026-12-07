@@ -6,8 +6,8 @@ import {
 import * as ImagePicker from 'expo-image-picker'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
-import client from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import client, { getErrorMessage } from '../api/client'
 
 const SPORT_ROLES = [
     { value: 'joueur', label: 'Joueur', icon: 'football-outline' },
@@ -110,17 +110,7 @@ export default function EditProfileScreen({ navigation }) {
                 { text: 'OK', onPress: () => navigation.goBack() }
             ])
         } catch (e) {
-            const data = e.response?.data
-            let msg = 'Impossible de sauvegarder.'
-            if (data) {
-                if (data.detail) msg = data.detail
-                else if (data.username) msg = 'Pseudo : ' + data.username[0]
-                else if (data.sport_role) msg = 'Rôle : ' + data.sport_role[0]
-                else msg = JSON.stringify(data)
-            } else if (e.message) {
-                msg = e.message
-            }
-            Alert.alert('Erreur', msg)
+            Alert.alert('Erreur', getErrorMessage(e, 'Impossible de sauvegarder.'))
         } finally {
             setSaving(false)
         }

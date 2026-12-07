@@ -112,8 +112,9 @@ class AccountTests(APITestCase):
         data = {'username': 'autre', 'email': 'sophie@example.com', 'password': '1234'}
         response = self.client.post('/api/auth/register/', data, format='json')
         self.assertEqual(response.status_code, 400)
-        self.assertIn('email', response.data)
-        self.assertIn('password', response.data)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+        self.assertIn('email', response.data['fields'])
+        self.assertIn('password', response.data['fields'])
 
     def test_password_is_hashed_in_database(self):
         self.assertNotEqual(self.user.password, 'Football2026!')
