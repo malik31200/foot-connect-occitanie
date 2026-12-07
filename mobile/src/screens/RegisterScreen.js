@@ -7,7 +7,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient'
 import { Ionicons } from '@expo/vector-icons'
 import OccitanCross from '../components/OccitanCross'
-import client from '../api/client'
+import client, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
 export default function RegisterScreen({ navigation }) {
@@ -60,10 +60,7 @@ export default function RegisterScreen({ navigation }) {
             })
             login(res.data.access, res.data.refresh, meRes.data)
         } catch (e) {
-            const msg = e.response?.data
-                ? Object.values(e.response.data).flat().join('\n')
-                : 'Erreur réseau.'
-            Alert.alert('Erreur', msg)
+            Alert.alert('Erreur', getErrorMessage(e, "Impossible de créer le compte."))
         } finally {
             setLoading(false)
         }

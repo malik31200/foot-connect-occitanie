@@ -6,6 +6,7 @@ from django.db.models import Count, Min
 from django.db.models.functions import TruncDate
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from config.permissions import require_admin
 from rest_framework.views import APIView
 
 from interactions.models import Comment, Like
@@ -38,8 +39,7 @@ class AdminStatsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if request.user.role != 'admin':
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=403)
+        require_admin(request.user)
 
         today = datetime.now(PARIS).date()
         first_day = today - timedelta(days=DAYS - 1)

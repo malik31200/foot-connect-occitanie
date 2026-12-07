@@ -2,6 +2,8 @@ from rest_framework import viewsets, status
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticatedOrReadOnly, IsAuthenticated
 from rest_framework.response import Response
+from config.exceptions import ApiError
+from config.permissions import is_admin
 from .models import Post, PostMedia
 from .serializers import PostSerializer
 from interactions.models import Follow, Block
@@ -41,7 +43,7 @@ class PostViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         medias_data  = request.data.get('medias', [])
         if not medias_data:
-            return Response({'detail': 'Au moins un média est requis.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('VALIDATION_ERROR', 'Au moins un média est requis.')
         
         match_id = request.data.get('match_id')
         
@@ -63,9 +65,9 @@ class PostViewSet(viewsets.ModelViewSet):
     
     def destroy(self, request, *args, **kwargs):
         post = self.get_object()
-        # Only author or admin can to delete a post
-        if post.author != request.user and request.user.role != 'admin':
-            return Response(status=403)
+        # Seul l'auteur ou un admin peut supprimer une publication
+        if post.author != request.user and not is_admin(request.user):
+            raise ApiError('FORBIDDEN', 'Vous ne pouvez supprimer que vos propres publications.', 403)
         post.delete()
         return Response(status=204)
     

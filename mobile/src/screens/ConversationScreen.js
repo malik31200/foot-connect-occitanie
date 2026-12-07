@@ -6,7 +6,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
-import client from '../api/client'
+import client, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
 export default function ConversationScreen({ route }) {
@@ -51,7 +51,7 @@ export default function ConversationScreen({ route }) {
             setMessages(prev => [...prev, res.data])
             setTimeout(() => flatListRef.current?.scrollToEnd(), 100)
         } catch (e) {
-            Alert.alert('Erreur', JSON.stringify(e.response?.data || e.message))
+            Alert.alert('Erreur', getErrorMessage(e, "Impossible d'envoyer le message."))
         }
     }
 

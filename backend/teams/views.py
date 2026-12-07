@@ -1,14 +1,12 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from config.exceptions import ApiError
+from config.permissions import require_admin
 from .models import Team
 from .serializers import TeamSerializer
 from matches.models import Match
-
-
-def is_admin(user):
-    return user.is_authenticated and user.role == "admin"
 
 
 class TeamViewSet(viewsets.ModelViewSet):
@@ -55,13 +53,12 @@ class TeamViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def set_home_venue(self, request, pk=None):
         """Applique une adresse à tous les matchs à domicile de cette équipe."""
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         team = self.get_object()
         venue = request.data.get('venue', '').strip()
         fill_empty_only = request.data.get('fill_empty_only', True)
         if not venue:
-            return Response({'detail': 'Adresse vide.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('VALIDATION_ERROR', 'Adresse vide.')
         matches = Match.objects.filter(home_team=team)
         if fill_empty_only:
             matches = matches.filter(venue__isnull=True) | matches.filter(venue='')
@@ -69,20 +66,14 @@ class TeamViewSet(viewsets.ModelViewSet):
         return Response({'filled': count, 'message': f'{count} match(s) mis à jour pour {team.name}.'})
     
     def create(self, request, *args, **kwargs):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         return super().create(request, *args, **kwargs)
 
     def update(self, request, *args, **kwargs):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         return super().update(request, *args, **kwargs)
     
     def destroy(self, request, *args, **kwargs):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'},
-                            status=status.HTTP_403_FORBIDDEN)
+        require_admin(request.user)
         return super().destroy(request, *args, **kwargs)
     

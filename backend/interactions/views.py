@@ -3,6 +3,8 @@ from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from config.exceptions import ApiError
+from config.permissions import is_admin, require_admin
 from posts.models import Post
 from users.models import User
 from .models import Like, Comment, Follow, Block, Report, CommentLike, CommentReport
@@ -48,8 +50,7 @@ class CommentViewSet(viewsets.ModelViewSet):
     def update(self, request, *args, **kwargs):
         comment = self.get_object()
         if comment.author != request.user:
-            return Response({'detail': 'Vous ne pouvez modifier que vos propres commentaires.'},
-                            status=status.HTTP_403_FORBIDDEN)
+            raise ApiError('FORBIDDEN', 'Vous ne pouvez modifier que vos propres commentaires.', 403)
         return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
@@ -58,8 +59,8 @@ class CommentViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         comment = self.get_object()
 
-        if comment.author != request.user and not request.user.role == 'admin':
-            return Response(status=status.HTTP_403_FORBIDDEN)
+        if comment.author != request.user and not is_admin(request.user):
+            raise ApiError('FORBIDDEN', 'Vous ne pouvez supprimer que vos propres commentaires.', 403)
         comment.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
     
@@ -71,23 +72,21 @@ class FollowToggleView(APIView):
         target = get_object_or_404(User, id=user_id)
 
         if target == self.request.user:
-            return Response({'detail': 'Vous ne pouvez pas vous suivre vous-même.'}, status=status.HTTP_400_BAD_REQUEST)
-        
+            raise ApiError('SELF_ACTION', 'Vous ne pouvez pas vous suivre vous-même.')
+
         follow, created = Follow.objects.get_or_create(follower=self.request.user, following=target)
         if not created:
             follow.delete()
             return Response({'following': False})
         return Response({'following': True})
-        
     
-
 
 class BlockToggleView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, user_id):
         if request.user.id == user_id:
-            return Response({'detail': 'Impossible de se bloquer soi-même.'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ApiError('SELF_ACTION', 'Impossible de se bloquer soi-même.')
         target = get_object_or_404(User, id=user_id)
         block, created = Block.objects.get_or_create(blocker=request.user, blocked=target)
         if not created:
@@ -139,17 +138,12 @@ class ReportCommentView(APIView):
         return Response({'detail': 'Commentaire signalé. Notre équipe va examiner ce signalement.'})
 
 
-def is_admin(user):
-    return user.is_authenticated and user.role == 'admin'
-
-
 class ReportsListView(APIView):
     """Liste tous les signalements (posts + commentaires) — admin uniquement."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=403)
+        require_admin(request.user)
         post_reports = Report.objects.select_related('reporter', 'post', 'post__author').order_by('-created_at')
         comment_reports = CommentReport.objects.select_related('reporter', 'comment', 'comment__author', 'comment__post').order_by('-created_at')
         post_data = [{
@@ -167,8 +161,7 @@ class ReportsListView(APIView):
         return Response({'post_reports': post_data, 'comment_reports': comment_data})
 
     def delete(self, request):
-        if not is_admin(request.user):
-            return Response({'detail': 'Accès réservé aux administrateurs.'}, status=403)
+        require_admin(request.user)
         report_type = request.query_params.get('type')
         report_id = request.query_params.get('id')
         if report_type == 'post':
