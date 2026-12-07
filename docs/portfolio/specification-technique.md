@@ -10,7 +10,7 @@ Projet Portfolio de fin d'année — Holberton School · Malik Bouanani
 
 **Évolution du périmètre :** la synchronisation automatique avec l'API de la FFF, prévue à l'origine, est **abandonnée**. L'API est bloquée depuis juin 2026 et la FFF a refusé par écrit d'en ouvrir l'accès aux clubs. Les calendriers sont donc exportés depuis le site public de la FFF puis importés par une commande Django, et les scores sont saisis par l'administrateur dans le back-office. Les objectifs du projet sont adaptés en conséquence : l'enjeu n'est plus d'automatiser la récupération des données, mais de rendre leur saisie fiable et rapide.
 
-**Objectif de la période Portfolio (V1, du 02/12/2026 au Demo Day du 22/01/2027) :**
+**Objectif de la période Portfolio (V1, du 07/12/2026 au Demo Day du 22/01/2027) :**
 - livrer les fonctionnalités obligatoires manquantes : vérification de l'email et changement du mot de passe ;
 - fiabiliser les publications : match obligatoire, rattachement propre aux matchs saisis à la main ;
 - renforcer la sécurité : règles CNIL sur les mots de passe, protection contre la force brute, contrôle des fichiers envoyés, protection de l'image des mineurs, sauvegardes ;
@@ -27,7 +27,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 
 | Fonctionnalité | Pourquoi c'est indispensable | Statut |
 | --- | --- | --- |
-| Inscription avec acceptation des CGU, connexion, déconnexion | Sans compte, pas de publication ni d'interaction ; CGU exigées par Apple. | Livré |
+| Inscription avec acceptation des CGU, connexion, déconnexion | Sans compte, pas de publication ni d'interaction ; acceptation des CGU obligatoire pour une appli où les utilisateurs publient du contenu (exigée par l'App Store et le Google Play Store). | Livré |
 | Mot de passe oublié (code de réinitialisation par email) | Un utilisateur qui oublie son mot de passe perd son compte | Livré |
 | Vérification du compte par email (code à 6 chiffres à l'inscription) | Fonctionnalité obligatoire Holberton ; évite les comptes avec une adresse fausse | V1 |
 | Changement du mot de passe depuis le profil (ancien + nouveau) | Fonctionnalité obligatoire Holberton ; un utilisateur connecté doit pouvoir sécuriser son compte | V1 |
@@ -133,17 +133,17 @@ Dix-sept fonctionnalités de la liste Holberton sont déjà livrées, et une est
 
 ### 1.3 User stories
 
-Format : « En tant que [utilisateur], je veux [objectif], afin de [bénéfice] ». Chaque story renvoie à une fonctionnalité de la section 0 (priorité entre crochets). Les critères d'acceptation suivent le format « Étant donné… quand… alors… ».
+Format : « En tant que [utilisateur], je veux [objectif], afin de [bénéfice] ». Chaque story renvoie à une fonctionnalité de la section 0. Entre crochets : sa priorité MoSCoW, puis son statut : sans mention, la story est entièrement livrée ; « V1 », elle est entièrement à développer ; « livré + compléments V1 », elle est livrée et ses critères marqués (V1) décrivent ce qui reste à ajouter. L'avancement de chaque complément est suivi sur le tableau GitHub Projects. Les critères d'acceptation suivent le format « Étant donné… quand… alors… ».
 
 Le personnage cité (parent, joueur, supporter) indique à qui la fonctionnalité apporte le plus de valeur. Tous les utilisateurs connectés ont accès aux mêmes fonctionnalités, quel que soit leur rôle sportif. Le rôle sportif choisi à l'inscription (joueur, coach, supporter, dirigeant de club, partenaire ; valeur `club` dans l'API pour « dirigeant ») est seulement affiché sur le profil : il ne donne aucun droit supplémentaire. Seul l'administrateur a des droits supplémentaires (back-office).
 
 **Compte et sécurité**
 
-**US1 — Créer un compte** [Must]
+**US1 — Créer un compte** [Must, livré + compléments V1]
 En tant que parent, je veux créer un compte afin de publier les photos du match de mon enfant.
 
 - Étant donné que je suis sur l'écran d'inscription, quand je saisis un nom d'utilisateur, un email et un mot de passe valides et que je coche les CGU, alors mon compte est créé.
-- (Bug B14) Étant donné que je choisis un rôle sportif, quand mon compte est créé, alors ce rôle est affiché sur mon profil. Aujourd'hui, l'API ignore ce champ à l'inscription : tous les comptes sont créés « supporter » (correction en V1).
+- (V1, bug B14) Étant donné que je choisis un rôle sportif, quand mon compte est créé, alors ce rôle est affiché sur mon profil. Aujourd'hui, l'API ignore ce champ à l'inscription : tous les comptes sont créés « supporter » (correction en V1).
 - Étant donné que je n'ai pas coché les CGU, quand je valide, alors l'inscription est bloquée avec le message « Tu dois accepter les conditions d'utilisation pour continuer ».
 - Étant donné que l'email est déjà utilisé, quand je valide, alors un message d'erreur clair s'affiche.
 - Étant donné que le mot de passe est trop court ou trop courant, quand je valide, alors le système explique les règles du mot de passe.
@@ -165,7 +165,7 @@ En tant qu'utilisateur, je veux me connecter et me déconnecter afin d'accéder 
 - Étant donné que je saisis un mot de passe incorrect, quand je me connecte, alors un message d'erreur s'affiche sans préciser si c'est l'email ou le mot de passe qui est faux.
 - Étant donné que je suis connecté, quand j'appuie sur « Se déconnecter », alors je reviens à l'écran de connexion et mes jetons sont effacés du téléphone.
 
-**US4 — Réinitialiser ou changer mon mot de passe** [Must]
+**US4 — Réinitialiser ou changer mon mot de passe** [Must, livré + compléments V1]
 En tant qu'utilisateur, je veux réinitialiser mon mot de passe oublié ou le changer depuis mon profil afin de garder l'accès à mon compte.
 
 - Étant donné que j'ai oublié mon mot de passe, quand je saisis mon email, alors je reçois un code valable 15 minutes, et le message affiché est le même que l'email existe ou non.
@@ -173,7 +173,7 @@ En tant qu'utilisateur, je veux réinitialiser mon mot de passe oublié ou le ch
 - (V1) Étant donné que je suis connecté, quand je saisis mon ancien mot de passe correct et un nouveau mot de passe valide, alors mon mot de passe est changé.
 - (V1) Étant donné un ancien mot de passe faux, quand je valide, alors le changement est refusé.
 
-**US5 — Supprimer mon compte** [Must]
+**US5 — Supprimer mon compte** [Must, livré + compléments V1]
 En tant qu'utilisateur, je veux supprimer mon compte depuis l'appli afin que mes données personnelles soient effacées.
 
 - Étant donné que je suis sur mon profil, quand je choisis « Supprimer mon compte » et que je confirme, alors mon compte, mes posts, commentaires et messages sont supprimés et je suis déconnecté.
@@ -197,7 +197,7 @@ En tant que joueur, je veux voir le classement et le calendrier complet de ma po
 
 **Publication et réseau social**
 
-**US8 — Publier les photos ou la vidéo d'un match** [Must]
+**US8 — Publier les photos ou la vidéo d'un match** [Must, livré + compléments V1]
 En tant que parent, je veux publier des photos ou une vidéo rattachées à un match afin que les autres familles les retrouvent à partir du score.
 
 - Étant donné que je suis connecté, quand je choisis un match dans la liste (à venir ou terminé), ajoute une ou plusieurs photos (ou une vidéo) et une légende, puis publie, alors le post apparaît dans le fil et sur mon profil, avec le match concerné.
@@ -233,7 +233,7 @@ En tant que parent, je veux rechercher un utilisateur ou une équipe afin de ret
 
 - Étant donné que je tape un mot dans la recherche, alors je vois les utilisateurs dont le nom correspond et les posts dont l'équipe ou l'auteur correspond.
 
-**US13 — Signaler un contenu et bloquer un utilisateur** [Must]
+**US13 — Signaler un contenu et bloquer un utilisateur** [Must, livré + compléments V1]
 En tant que parent, je veux signaler une publication inappropriée et bloquer son auteur afin de protéger mon enfant.
 
 - Étant donné un post, quand je choisis « Signaler » et un motif (aujourd'hui « Spam » ou « Contenu inapproprié » ; en V1, « Droit à l'image / mineur », voir US19), alors le signalement apparaît dans la modération du back-office.
