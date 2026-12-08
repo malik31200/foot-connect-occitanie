@@ -1,0 +1,13 @@
+[Unit]
+Description=Gunicorn — Django API Foot Connect
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/opt/foot-connect/backend
+ExecStart=/opt/foot-connect/backend/venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2
+Restart=always
+EnvironmentFile=/opt/foot-connect/backend/.env
+
+[Install]
+WantedBy=multi-user.target
