@@ -23,10 +23,9 @@ flowchart TB
         PUSH["Expo Push<br/>notifications (V1)"]
     end
 
-    subgraph BACKUP["Sauvegardes (V1)"]
+    subgraph BACKUP["Sauvegardes"]
         direction LR
-        HBK["Sauvegarde Hetzner<br/>du serveur, quotidienne"]
-        DUMP["pg_dump quotidien<br/>chiffré AES-256"]
+        DUMP["pg_dump chaque nuit (cron)<br/>chiffré AES-256, gardé 30 jours"]
     end
 
     subgraph DEPLOY["Déploiement"]
@@ -45,8 +44,7 @@ flowchart TB
     API -- "codes par email" --> RES
     API -. "vérification et suppression<br/>des fichiers (V1)" .-> R2
     CEL -.-> PUSH -. "notifications" .-> MOB
-    DB -.-> DUMP -. "copie hors serveur" .-> R2
-    VPS -.-> HBK
+    DB --> DUMP -- "copie hors serveur" --> R2
     GH -- "git pull + redémarrage" --> VPS
     STORES -- "installation" --> MOB
 
@@ -58,7 +56,7 @@ flowchart TB
     class MOB,ADM user
     class NGX,STATIC,GUN,API,DB,REDIS,CEL,IMP srv
     class R2,RES,PUSH ext
-    class HBK,DUMP bkp
+    class DUMP bkp
     class GH,EAS,STORES dep
     style USERS fill:#FAFAFA,stroke:#CCCCCC
     style VPS fill:#F6F3EE,stroke:#5C564F

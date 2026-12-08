@@ -56,7 +56,7 @@ Comme le projet existe déjà, chaque fonctionnalité indique son statut : **Liv
 | Page Statistiques du back-office (utilisateurs actifs, inscrits, contenu) | Livré |
 | Notifications push : nouveau like, commentaire, message, abonné | V1 |
 | Tests automatiques du back-end complets et intégration continue sur GitHub | Livré (87 tests automatiques) |
-| Sauvegarde quotidienne de la base de données hors du serveur | V1 |
+| Sauvegarde quotidienne de la base de données hors du serveur | Livré |
 | Session prolongée : rester connecté tant que l'appli est utilisée au moins une fois tous les 7 jours (renouvellement automatique du jeton de rafraîchissement). | V1 |
 
 ### Could Have — souhaitable, non indispensable au MVP
@@ -293,7 +293,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Protection contre l'injection SQL | Toutes les requêtes passent par l'ORM de Django, qui utilise des requêtes paramétrées. Aucune requête SQL écrite à la main (aucun `raw()`, `execute()` ni `extra()` dans le code). Les entrées sont validées par les serializers de Django REST Framework, sauf aujourd'hui les médias d'un post, le motif d'un signalement et l'existence du match choisi (bug B15, V1) | En place | Recherche de `raw(`, `execute(` dans le dépôt : aucun résultat |
 | Hachage des mots de passe | Algorithme PBKDF2-SHA256 de Django, avec un sel unique par utilisateur et plus d'un million d'itérations. Les codes de réinitialisation sont stockés en clair, mais ils expirent après 15 minutes et ne servent qu'une fois | En place | Colonne `password` de la table `users_user` : format `pbkdf2_sha256$…` |
 | Chiffrement en transit | HTTPS (TLS) pour toutes les communications entre l'appli, le back-office et l'API, ainsi qu'avec Cloudflare R2 et Resend | En place | Navigateur : cadenas valide sur footconnect-occitanie.fr |
-| Chiffrement au repos | Photos et vidéos chiffrées en AES-256 par Cloudflare R2 ; sauvegardes de la base chiffrées en AES-256 (GPG) avant envoi hors du serveur (V1). La base PostgreSQL du VPS n'est pas chiffrée au niveau du disque : elle est protégée par l'accès au serveur (pare-feu, SSH par clé) et ne contient aucun mot de passe en clair (hachés) | En place (médias) / V1 (sauvegardes) | Réglages du bucket R2 ; fichier de sauvegarde illisible sans la clé |
+| Chiffrement au repos | Photos et vidéos chiffrées en AES-256 par Cloudflare R2 ; sauvegardes de la base chiffrées en AES-256 (GPG) avant envoi hors du serveur (en place). La base PostgreSQL du VPS n'est pas chiffrée au niveau du disque : elle est protégée par l'accès au serveur (pare-feu, SSH par clé) et ne contient aucun mot de passe en clair (hachés) | En place | Réglages du bucket R2 ; fichier de sauvegarde illisible sans la clé |
 | Gestion des secrets | Les secrets (clé Django, clés R2, clé Resend, mot de passe de la base) sont dans un fichier `.env` sur le serveur, **en clair** : ce n'est pas du chiffrement. Ils sont protégés en étant hors du code et hors de Git (`.gitignore`), et le fichier n'est lisible que par le compte qui fait tourner l'API (`chmod 600`, V1). En V1, rotation des clés si une fuite est suspectée | En place (hors Git) / V1 (droits du fichier) | `.env` absent de l'historique Git ; `ls -l .env` affiche `-rw-------` |
 | HTTPS obligatoire | Certificat Let's Encrypt renouvelé automatiquement (Certbot). Nginx redirige tout le trafic HTTP vers HTTPS (code 301) | En place | `http://footconnect-occitanie.fr` renvoie un 301 vers `https://` |
 | Cookies sécurisés et HSTS | L'appli s'authentifie par jeton JWT (pas de cookie). Pour l'admin Django : cookies `Secure` et `HttpOnly`, en-tête HSTS d'un an, en-têtes anti-clickjacking et anti-sniffing | V1 | En-têtes de réponse visibles dans les outils développeur du navigateur |
@@ -366,9 +366,9 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 ### 2.9 Sauvegarde et reprise
 
 - **Constat :** le 17/11/2026, une panne matérielle chez Hetzner a rendu le serveur inaccessible plusieurs heures. Aucune sauvegarde de la base n'existait.
-- Sauvegarde automatique quotidienne de la base PostgreSQL (`pg_dump`), chiffrée en AES-256, envoyée hors du serveur sur Cloudflare R2, conservée 30 jours (V1).
-- Sauvegardes Hetzner du serveur complet, quotidiennes, conservées 7 jours (V1).
-- Procédure de restauration écrite et testée au moins une fois : objectif de remise en service en moins de 2 heures (RTO), avec au maximum 24 heures de données (RPO) perdues (V1).
+- Sauvegarde automatique quotidienne de la base PostgreSQL (`pg_dump`), chiffrée en AES-256 (GPG), envoyée hors du serveur sur Cloudflare R2, conservée 30 jours : script `deploy/backup_db.sh` lancé chaque nuit par cron (en place).
+- Pas de sauvegarde complète du serveur par Hetzner (option facturée 20 % du prix du serveur) : la configuration du serveur (services, Nginx, modèle du `.env`) est versionnée dans `deploy/`, et la réinstallation complète est décrite dans `docs/exploitation/reinstallation-serveur.md` (en place).
+- Procédure de restauration écrite (`docs/exploitation/sauvegardes.md`) et testée le 08/12/2026 : base restaurée en environ 1 seconde dans une base de test, données vérifiées. Objectif de remise en service en moins de 2 heures (RTO), avec au maximum 24 heures de données (RPO) perdues (en place).
 
 ### 2.10 Journalisation et supervision
 
@@ -396,7 +396,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Notifications (V1) | Expo Push Notifications | Une seule API pour envoyer vers iOS (APNs) et Android (FCM) ; gratuite et intégrée à Expo |
 | Serveur web | Nginx 1.28 + Gunicorn | Nginx gère le HTTPS, la redirection HTTP et les fichiers statiques ; Gunicorn exécute Django en production |
 | Certificat HTTPS | Let's Encrypt (Certbot) | Gratuit et renouvelé automatiquement |
-| Hébergement | VPS Hetzner Cloud (Ubuntu 26.04, Helsinki) | Environ 5 € par mois pour tous les services ; contrôle complet du serveur |
+| Hébergement | VPS Hetzner Cloud (Ubuntu 26.04, Helsinki) | Environ 12 € HT par mois (serveur CPX12 à 11,49 € + adresse IPv4 à 0,50 €), soit 14,39 € TTC, pour tous les services ; contrôle complet du serveur |
 | Développement local | Docker Compose (Django, PostgreSQL, Redis, Celery) | Même environnement pour tous, démarré en une commande. Les versions de ce tableau sont celles de la production ; en local, Docker utilise Python 3.12, PostgreSQL 16 et Redis 7, et l'intégration continue Python 3.13 et PostgreSQL 18 |
 | Publication mobile | Expo EAS Build | Compilation des applis iOS et Android dans le cloud, puis envoi sur l'App Store et le Google Play Store |
 | Code source | Git + GitHub | Historique, branches et pull requests ; déploiement du serveur par `git pull` |
@@ -417,7 +417,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 - **Stockage :** les photos et vidéos ne passent pas par le serveur. L'API donne au téléphone une URL d'envoi signée, et le téléphone envoie le fichier directement sur Cloudflare R2. En V1, l'API appelle aussi R2 pour vérifier qu'un fichier existe avant de créer le post, et pour supprimer les fichiers d'un post ou d'un compte supprimé.
 - **Services externes :** Resend envoie les emails ; Expo Push enverra les notifications, appelé par Celery (V1).
 - **Non dessiné :** l'ancienne synchronisation FFF (planifiée par Celery Beat et appelée par la page de supervision du back-office) tourne encore ; elle sera désactivée en V1, puis son code supprimé (voir 6.6).
-- **Sauvegardes (V1) :** sauvegarde quotidienne du serveur par Hetzner, et copie quotidienne de la base, chiffrée en AES-256, sur Cloudflare R2, donc hors du serveur.
+- **Sauvegardes :** copie quotidienne de la base, chiffrée en AES-256, sur Cloudflare R2, donc hors du serveur ; la configuration du serveur est versionnée dans `deploy/` pour pouvoir le réinstaller.
 - **Déploiement :** le serveur se met à jour depuis GitHub (`git pull`, migrations, redémarrage de Gunicorn) ; l'appli mobile est compilée par Expo EAS puis publiée sur les stores.
 
 ### 3.3 Flux requête-réponse : publier une photo de match

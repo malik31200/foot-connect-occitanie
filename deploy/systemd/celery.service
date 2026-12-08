@@ -1,0 +1,13 @@
+[Unit]
+Description=Celery Worker — Foot Connect
+After=network.target redis-server.service
+
+[Service]
+User=root
+WorkingDirectory=/opt/foot-connect/backend
+ExecStart=/opt/foot-connect/backend/venv/bin/celery -A config worker --loglevel=info
+Restart=always
+EnvironmentFile=/opt/foot-connect/backend/.env
+
+[Install]
+WantedBy=multi-user.target
