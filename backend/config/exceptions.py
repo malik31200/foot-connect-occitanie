@@ -1,5 +1,6 @@
 """Format unique des erreurs de l'API : { "code": "...", "detail": "..." }."""
-from rest_framework.exceptions import APIException, ValidationError
+from django.http import Http404
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.views import exception_handler
 
 # Code envoyé à l'appli selon le statut HTTP, quand l'erreur n'en donne pas un précis
@@ -36,6 +37,10 @@ def first_message(errors):
 
 
 def custom_exception_handler(exc, context):
+    # get_object_or_404 lève un Http404 de Django avec un message anglais non traduit
+    if isinstance(exc, Http404):
+        exc = NotFound('Ressource introuvable.')
+
     response = exception_handler(exc, context)
     if response is None:
         return None

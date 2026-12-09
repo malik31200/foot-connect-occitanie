@@ -20,6 +20,11 @@ class PublishTests(APITestCase):
         response = self.client.post('/api/posts/', {'match_id': self.match.id, 'medias': [PHOTO]}, format='json')
         self.assertEqual(response.status_code, 401)
 
+    def test_reading_posts_requires_login(self):
+        post = Post.objects.create(author=self.user, match=self.match, caption='privé')
+        self.assertEqual(self.client.get('/api/posts/').status_code, 401)
+        self.assertEqual(self.client.get(f'/api/posts/{post.id}/').status_code, 401)
+
     def test_publish_post_linked_to_match(self):
         data = {'match_id': self.match.id, 'caption': 'Belle victoire !', 'medias': [PHOTO, {**PHOTO, 'media_url': 'https://pub-test.r2.dev/uploads/2.jpg'}]}
         response = self.api.post('/api/posts/', data, format='json')
@@ -37,7 +42,8 @@ class PublishTests(APITestCase):
     def test_posts_of_a_profile(self):
         Post.objects.create(author=self.user, caption='a')
         Post.objects.create(author=make_user('lucas'), caption='b')
-        response = self.client.get('/api/posts/', {'author': self.user.id})
+        response = self.api.get('/api/posts/', {'author': self.user.id})
+        self.assertEqual(response.status_code, 200)
         self.assertEqual([p['caption'] for p in response.data], ['a'])
 
 
