@@ -15,6 +15,27 @@ class AuthTests(APITestCase):
         self.assertEqual(response.data['email'], 'test@test.com')
         self.assertEqual(response.data['role'], 'user')
 
+    def test_register_saves_chosen_sport_role(self):
+        data = {'username': 'joueur1', 'email': 'joueur1@test.com', 'password': 'Test1234!', 'sport_role': 'joueur'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['sport_role'], 'joueur')
+        self.assertEqual(User.objects.get(email='joueur1@test.com').sport_role, 'joueur')
+
+    def test_register_without_sport_role_defaults_to_supporter(self):
+        data = {'username': 'fan1', 'email': 'fan1@test.com', 'password': 'Test1234!'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['sport_role'], 'supporter')
+
+    def test_register_rejects_unknown_sport_role(self):
+        data = {'username': 'pirate', 'email': 'pirate@test.com', 'password': 'Test1234!', 'sport_role': 'arbitre'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+        self.assertIn('sport_role', response.data['fields'])
+
+
     def test_login(self):
         User.objects.create_user(
             username='testuser',
