@@ -107,6 +107,11 @@ export default function Matches() {
     const handleCreateSubmit = async (e) => {
         e.preventDefault()
         setCreateError('')
+        // Même règle que l'API : on prévient tout de suite, sans aller-retour serveur
+        if (createForm.home_team_id === createForm.away_team_id) {
+            setCreateError('Une équipe ne peut pas jouer contre elle-même.')
+            return
+        }
         try {
             await client.post('/matches/', {
                 ...createForm,
@@ -126,7 +131,7 @@ export default function Matches() {
             })
             fetchMatches()
         } catch (e) {
-            setCreateError('Erreur lors de la création du match.')
+            setCreateError(e.response?.data?.detail || 'Erreur lors de la création du match.')
         }
     }
 

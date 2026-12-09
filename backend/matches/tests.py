@@ -67,6 +67,21 @@ class MatchAdminTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(Match.objects.count(), 2)
 
+    def test_match_against_itself_is_rejected(self):
+        data = {**self.new_match_payload(), 'away_team_id': self.blagnac.id}
+        response = self.admin.post('/api/matches/', data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+        self.assertEqual(response.data['detail'], 'Une équipe ne peut pas jouer contre elle-même.')
+        self.assertEqual(Match.objects.count(), 1)
+
+    def test_editing_one_team_cannot_create_match_against_itself(self):
+        data = {'away_team_id': self.tfc.id}
+        response = self.admin.patch(f'/api/matches/{self.match.id}/', data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.away_team, self.blagnac)
+
     def test_admin_can_edit_date_and_user_cannot(self):
         data = {'date_time': '2026-10-24T09:00:00Z', 'venue': 'Stadium TFC'}
         self.assertEqual(self.user.patch(f'/api/matches/{self.match.id}/', data, format='json').status_code, 403)
