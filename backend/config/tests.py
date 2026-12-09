@@ -23,6 +23,7 @@ class ErrorFormatTests(APITestCase):
     def test_unknown_post_returns_not_found(self):
         response = client_for(make_user('maxime')).get('/api/posts/9999/')
         self.assert_error(response, 404, 'NOT_FOUND')
+        self.assertEqual(response.data['detail'], 'Ressource introuvable.')
 
     def test_admin_only_route_returns_forbidden(self):
         response = client_for(make_user('yamina')).post('/api/clubs/', {'name': 'FC Holberton', 'city': 'Toulouse'}, format='json')
