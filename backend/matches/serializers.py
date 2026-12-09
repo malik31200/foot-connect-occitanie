@@ -27,3 +27,13 @@ class MatchSerializer(serializers.ModelSerializer):
             'source', 'fff_id', 'is_locked', 'created_at', 'updated_at',
         ]
         read_only_fields = ['source', 'fff_id', 'is_locked', 'created_at', 'updated_at']
+
+    def validate(self, attrs):
+        # En modification partielle (PATCH), une équipe non envoyée garde sa valeur actuelle
+        home_team = attrs.get('home_team', getattr(self.instance, 'home_team', None))
+        away_team = attrs.get('away_team', getattr(self.instance, 'away_team', None))
+        if home_team is not None and home_team == away_team:
+            raise serializers.ValidationError(
+                {'away_team_id': 'Une équipe ne peut pas jouer contre elle-même.'}
+            )
+        return attrs
