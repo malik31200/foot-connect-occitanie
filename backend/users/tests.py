@@ -8,7 +8,7 @@ class AuthTests(APITestCase):
         data = {
             'username': 'testuser',
             'email': 'test@test.com',
-            'password': 'Test1234!'
+            'password': 'Football2026!'
         }
         response = self.client.post('/api/auth/register/', data, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -16,20 +16,20 @@ class AuthTests(APITestCase):
         self.assertEqual(response.data['role'], 'user')
 
     def test_register_saves_chosen_sport_role(self):
-        data = {'username': 'joueur1', 'email': 'joueur1@test.com', 'password': 'Test1234!', 'sport_role': 'joueur'}
+        data = {'username': 'joueur1', 'email': 'joueur1@test.com', 'password': 'Football2026!', 'sport_role': 'joueur'}
         response = self.client.post('/api/auth/register/', data, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['sport_role'], 'joueur')
         self.assertEqual(User.objects.get(email='joueur1@test.com').sport_role, 'joueur')
 
     def test_register_without_sport_role_defaults_to_supporter(self):
-        data = {'username': 'fan1', 'email': 'fan1@test.com', 'password': 'Test1234!'}
+        data = {'username': 'fan1', 'email': 'fan1@test.com', 'password': 'Football2026!'}
         response = self.client.post('/api/auth/register/', data, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['sport_role'], 'supporter')
 
     def test_register_rejects_unknown_sport_role(self):
-        data = {'username': 'pirate', 'email': 'pirate@test.com', 'password': 'Test1234!', 'sport_role': 'arbitre'}
+        data = {'username': 'pirate', 'email': 'pirate@test.com', 'password': 'Football2026!', 'sport_role': 'arbitre'}
         response = self.client.post('/api/auth/register/', data, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
@@ -142,6 +142,27 @@ class AccountTests(APITestCase):
         response = self.client.post('/api/auth/register/', data, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data['detail'], 'Un compte existe déjà avec cet email.')
+
+    def test_register_requires_12_characters(self):
+        data = {'username': 'autre', 'email': 'autre@example.com', 'password': 'Foot2026!'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('password', response.data['fields'])
+
+    def test_register_requires_3_character_types(self):
+        data = {'username': 'autre', 'email': 'autre@example.com', 'password': 'footballoccitanie'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('password', response.data['fields'])
+
+    def test_reset_password_uses_same_rules_as_register(self):
+        from .models import PasswordResetToken
+        PasswordResetToken.objects.create(user=self.user, code='482913')
+        data = {'email': 'sophie@example.com','code': '482913', 'new_password': 'abc123'}
+        response = self.client.post('/api/auth/reset-password/', data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('Football2026!'))
 
     def test_password_is_hashed_in_database(self):
         self.assertNotEqual(self.user.password, 'Football2026!')
