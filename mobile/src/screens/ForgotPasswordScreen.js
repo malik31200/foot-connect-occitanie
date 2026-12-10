@@ -7,7 +7,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient'
 import { Ionicons } from '@expo/vector-icons'
 import OccitanCross from '../components/OccitanCross'
-import client from '../api/client'
+import client, { getErrorMessage } from '../api/client'
 
 export default function ForgotPasswordScreen({ navigation }) {
     const [step, setStep] = useState(1) // 1 = email, 2 = code + new password
@@ -38,10 +38,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             Alert.alert('Erreur', 'Remplis tous les champs.')
             return
         }
-        if (newPassword.length < 6) {
-            Alert.alert('Erreur', 'Le mot de passe doit faire au moins 6 caractères.')
-            return
-        }
+
         setLoading(true)
         try {
             await client.post('/auth/reset-password/', {
@@ -55,8 +52,7 @@ export default function ForgotPasswordScreen({ navigation }) {
                 [{ text: 'Se connecter', onPress: () => navigation.navigate('Login') }]
             )
         } catch (e) {
-            const msg = e.response?.data?.detail || 'Code invalide ou expiré.'
-            Alert.alert('Erreur', msg)
+            Alert.alert('Erreur', getErrorMessage(e, 'Code invalide ou expiré.'))
         } finally {
             setLoading(false)
         }
@@ -139,7 +135,7 @@ export default function ForgotPasswordScreen({ navigation }) {
                                 <View style={styles.inputWrapper}>
                                     <TextInput
                                         style={styles.inputFlex}
-                                        placeholder="Au moins 6 caractères"
+                                        placeholder="12 caractères min., 3 types"
                                         placeholderTextColor="#A8A29B"
                                         value={newPassword}
                                         onChangeText={setNewPassword}

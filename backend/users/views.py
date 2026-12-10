@@ -4,6 +4,9 @@ from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django.conf import settings
 from .models import User, PasswordResetToken
@@ -128,9 +131,6 @@ class ResetPasswordView(APIView):
         if not all([email, code, new_password]):
             raise ApiError('VALIDATION_ERROR', 'Tous les champs sont requis.')
 
-        if len(new_password) < 6:
-            raise ApiError('VALIDATION_ERROR', 'Le mot de passe doit faire au moins 6 caractères.')
-
         try:
             user = User.objects.get(email=email)
             token = PasswordResetToken.objects.get(user=user, code=code)
@@ -141,6 +141,12 @@ class ResetPasswordView(APIView):
         if not token.is_valid():
             token.delete()
             raise ApiError('CODE_EXPIRED', 'Code expiré. Demande un nouveau code.')
+
+        # Mêmes règles qu'à l'inscription (AUTH_PASSWORD_VALIDATORS)
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as e:
+            raise ValidationError({'new_password': e.messages})
 
         user.set_password(new_password)
         user.save()

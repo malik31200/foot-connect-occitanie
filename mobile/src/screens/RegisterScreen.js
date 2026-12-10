@@ -115,7 +115,7 @@ export default function RegisterScreen({ navigation }) {
                     <View style={styles.inputWrapper}>
                         <TextInput
                             style={styles.inputFlex}
-                            placeholder="Ton mot de passe"
+                            placeholder="12 caractères min., 3 types"
                             placeholderTextColor="#A8A29B"
                             value={password}
                             onChangeText={setPassword}
