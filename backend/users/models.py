@@ -17,7 +17,10 @@ class User(AbstractUser):
         ('partenaire', 'Partenaire'),
     ]
 
-    email = models.EmailField(unique=True)
+    email = models.EmailField(
+        unique=True,
+        error_messages={'unique': 'Un compte existe déjà avec cet email.'},
+    )
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='user')
     sport_role = models.CharField(max_length=20, choices=SPORT_ROLE_CHOICES, default='supporter')
     avatar_url = models.URLField(blank=True, null=True)

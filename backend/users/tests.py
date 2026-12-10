@@ -137,6 +137,12 @@ class AccountTests(APITestCase):
         self.assertIn('email', response.data['fields'])
         self.assertIn('password', response.data['fields'])
 
+    def test_duplicate_email_message_is_natural_french(self):
+        data = {'username': 'autre', 'email': 'sophie@example.com', 'password': 'Football2026!'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['detail'], 'Un compte existe déjà avec cet email.')
+
     def test_password_is_hashed_in_database(self):
         self.assertNotEqual(self.user.password, 'Football2026!')
         self.assertTrue(self.user.check_password('Football2026!'))
