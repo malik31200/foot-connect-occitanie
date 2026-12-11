@@ -164,6 +164,31 @@ class AccountTests(APITestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('Football2026!'))
 
+    def test_register_rejects_same_email_with_capitals(self):
+        data = {'username': 'autre', 'email': 'Sophie@example.com', 'password': 'Football2026!'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('email', response.data['fields'])
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_register_saves_email_in_lowercase(self):
+        data = {'username': 'lucas', 'email': 'Lucas@Example.com', 'password': 'Football2026!'}
+        response = self.client.post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username='lucas').email, 'lucas@example.com')
+
+    def test_login_ignores_email_case(self):
+        data = {'email': 'Sophie@example.com', 'password': 'Football2026!'}
+        response = self.client.post('/api/auth/login/', data, format='json')
+        self.assertEqual(response.status_code, 200)
+
+    def test_forgot_password_works_for_account_created_with_capitals(self):
+        from unittest import mock
+        User.objects.create_user(username='lydie', email='Lydie@example.com', password='Football2026!')
+        with mock.patch('users.views.send_reset_email', return_value=True) as send:
+            self.client.post('/api/auth/forgot-password/', {'email': 'lydie@example.com'}, format='json') 
+        self.assertEqual(send.call_count, 1)
+            
     def test_password_is_hashed_in_database(self):
         self.assertNotEqual(self.user.password, 'Football2026!')
         self.assertTrue(self.user.check_password('Football2026!'))

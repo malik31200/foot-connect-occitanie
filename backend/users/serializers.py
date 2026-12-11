@@ -10,6 +10,13 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'username', 'email', 'password', 'sport_role']
 
+    def validate_email(self, value):
+        # Lydie@ et lydie@ sont le même email : on compare sans tenir compte des majuscules
+        email = value.strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError(User._meta.get_field('email').error_messages['unique'])
+        return email
+
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
 
