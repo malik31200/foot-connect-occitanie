@@ -1,9 +1,17 @@
+from unittest import mock
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APITestCase
 from rest_framework import status
-from .models import User
+from .models import User, PasswordResetToken
+from .views import LoginView
 
 class AuthTests(APITestCase):
+    def setUp(self):
+        # Carte #50 : les compteurs de limitation sont dans le cache, qui n'est pas vidé entre les tests
+        cache.clear()
+
+
     def test_register(self):
         data = {
             'username': 'testuser',
@@ -125,6 +133,7 @@ class AccountTests(APITestCase):
     """Compte utilisateur : inscription, connexion, profil, mot de passe, suppression."""
 
     def setUp(self):
+        cache.clear()
         from config.test_helpers import make_user, client_for
         self.make_user, self.client_for = make_user, client_for
         self.user = make_user('sophie')
@@ -298,3 +307,81 @@ class AdminUserTests(APITestCase):
         response = self.client_for(self.user).delete(f'/api/auth/admin/users/{other.id}/')
         self.assertEqual(response.status_code, 403)
         self.assertTrue(User.objects.filter(id=other.id).exists())
+
+
+class RateLimitTests(APITestCase):
+    """Carte #50 : 5 requêtes par minute maximum sur les routes d'authentification"""
+
+    ROUTES = [
+        '/api/auth/login/',
+        '/api/auth/register/',
+        '/api/auth/forgot-password/',
+        '/api/auth/reset-password/',
+    ]
+
+    def setUp(self):
+        # Les compteurs sont dans le cache : on repart de zéro à chaque test
+        cache.clear()
+
+    def test_sixth_request_returns_429(self):
+        for url in self.ROUTES:
+            with self.subTest(url=url):
+                for _ in range(5):
+                    response = self.client.post(url, {}, format='json')
+                    self.assertNotEqual(response.status_code, 429)
+                response = self.client.post(url, {}, format='json')
+                self.assertEqual(response.status_code, 429)
+                self.assertEqual(response.data['code'], 'RATE_LIMITED')
+
+    def test_limit_is_counted_per_ip(self):
+        url = '/api/auth/login/'
+        for _ in range(6):
+            self.client.post(url, {}, format='json', REMOTE_ADDR='10.0.0.1')
+        response = self.client.post(url, {}, format='json', REMOTE_ADDR='10.0.0.2')
+        self.assertNotEqual(response.status_code, 429)
+
+
+class LoginLockTests(APITestCase):
+    """Carte #50 : compte bloqué 15 minutes après 5 échecs, compté par email et par IP."""
+
+    def setUp(self):
+        cache.clear()
+        # On isole le blocage : la limitation par minute (étape 3) a ses propres tests
+        patcher = mock.patch.object(LoginView, 'throttle_classes', [])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.user = User.objects.create_user(
+            username='sophie', email='sophie@example.com', password='Football2026!'
+        )
+
+    def login(self, password, ip='10.0.0.1'):
+        data = {'email': 'sophie@example.com', 'password': password}
+        return self.client.post('/api/auth/login/', data, format='json', REMOTE_ADDR=ip)
+
+    def fail(self, times, ip='10.0.0.1'):
+        for _ in range(times):
+            self.assertEqual(self.login('MauvaisMotDePasse1', ip).status_code, 401)
+
+    def test_account_locked_after_5_failures(self):
+        self.fail(5)
+        response = self.login('Football2026!')
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data['code'], 'ACCOUNT_LOCKED')
+
+    def test_lock_is_per_ip(self):
+        self.fail(5, ip='10.0.0.1')
+        self.assertEqual(self.login('Football2026!', ip='10.0.0.2').status_code, 200)
+
+    def test_successful_login_resets_failures(self):
+        self.fail(4)
+        self.assertEqual(self.login('Football2026!').status_code, 200)
+        self.fail(4)
+        self.assertEqual(self.login('Football2026!').status_code, 200)
+
+    def test_successful_reset_clears_failures(self):
+        self.fail(5)
+        PasswordResetToken.objects.create(user=self.user, code='482913')
+        data = {'email': 'sophie@example.com', 'code': '482913', 'new_password': 'Toulouse2026!'}
+        response = self.client.post('/api/auth/reset-password/', data, format='json', REMOTE_ADDR='10.0.0.1')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.login('Toulouse2026!').status_code, 200)

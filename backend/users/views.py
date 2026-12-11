@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework.throttling import ScopedRateThrottle
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -14,6 +15,7 @@ from .serializers import RegisterSerializer, UserSerializer, UserProfileSerializ
 from interactions.models import Follow, Block
 from config.exceptions import ApiError
 from config.permissions import require_admin
+from .lockout import is_locked, record_failure, reset_failures
 import secrets
 import requests as http_requests
 
@@ -52,6 +54,8 @@ def send_reset_email(to_email, code):
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'register'
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -61,13 +65,24 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
     def post(self, request):
         email = request.data.get('email', '').strip().lower()
         password = request.data.get('password')
+        # On vérifie le blocage AVANT le mot de passe : bloqué = refusé, même avec le bon
+        if is_locked(request, email):
+            raise ApiError(
+                'ACCOUNT_LOCKED',
+                'Trop de tentatives. Réessaie dans 15 minutes ou réinitialise ton mot de passe.',
+                429,
+            )
         user = authenticate(request, username=email, password=password)
         if user is None:
+            record_failure(request, email)
             raise ApiError('INVALID_CREDENTIALS', 'Email ou mot de passe incorrect.', 401)
+        reset_failures(request, email)
         refresh = RefreshToken.for_user(user)
         return Response({
             'access': str(refresh.access_token),
@@ -100,6 +115,8 @@ class MeView(APIView):
 
 class ForgotPasswordView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'forgot_password'
 
     def post(self, request):
         email = request.data.get('email', '').strip().lower()
@@ -122,6 +139,8 @@ class ForgotPasswordView(APIView):
 
 class ResetPasswordView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'reset_password'
 
     def post(self, request):
         email = request.data.get('email', '').strip().lower()
@@ -151,6 +170,9 @@ class ResetPasswordView(APIView):
         user.set_password(new_password)
         user.save()
         token.delete()
+
+        # Mot de passe changé : on débloque la connexion depuis cette IP
+        reset_failures(request, email)
 
         return Response({'detail': 'Mot de passe mis à jour avec succès.'})
 

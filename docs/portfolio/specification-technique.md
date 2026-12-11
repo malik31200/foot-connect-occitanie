@@ -298,7 +298,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | HTTPS obligatoire | Certificat Let's Encrypt renouvelé automatiquement (Certbot). Nginx redirige tout le trafic HTTP vers HTTPS (code 301) | En place | `http://footconnect-occitanie.fr` renvoie un 301 vers `https://` |
 | Cookies sécurisés et HSTS | L'appli s'authentifie par jeton JWT (pas de cookie). Pour l'admin Django : cookies `Secure` et `HttpOnly`, en-tête HSTS d'un an, en-têtes anti-clickjacking et anti-sniffing | V1 | En-têtes de réponse visibles dans les outils développeur du navigateur |
 | Recommandations CNIL sur les mots de passe | 12 caractères minimum avec au moins 3 types de caractères (majuscule, minuscule, chiffre, caractère spécial), refus des mots de passe courants, entièrement numériques ou trop proches du pseudo ou de l'email ; mêmes règles à l'inscription, à la réinitialisation et au changement de mot de passe (une seule source : `AUTH_PASSWORD_VALIDATORS`). Choix assumé : pas de caractère spécial obligatoire, pour rester simple à saisir sur téléphone. Cette règle suit le cas CNIL « mot de passe + mesures complémentaires » (délibération 2022-100), qui demande aussi une limitation des tentatives (carte #50) | V1 | Tests automatiques sur chaque formulaire |
-| Protection contre la force brute | Limitation du nombre de requêtes sur la connexion, l'inscription, le mot de passe oublié, la réinitialisation et le changement de mot de passe (5 essais par minute) ; un code de réinitialisation est invalidé après 5 essais faux, comme le code de vérification de l'email (bug B17) ; blocage temporaire du compte pendant 15 minutes après 5 échecs de connexion | V1 | Test automatique : la 6e tentative renvoie une erreur 429 |
+| Protection contre la force brute | Limitation du nombre de requêtes sur la connexion, l'inscription, le mot de passe oublié, la réinitialisation et le changement de mot de passe (5 essais par minute) ; un code de réinitialisation est invalidé après 5 essais faux, comme le code de vérification de l'email (bug B17) ; blocage temporaire de la connexion pendant 15 minutes après 5 échecs consécutifs, compté par compte et par adresse IP : un attaquant ne bloque que ses propres tentatives, et pas le vrai propriétaire du compte (un blocage par compte seul lui permettrait d'empêcher quelqu'un de se connecter). Les échecs sur un email inexistant sont comptés de la même façon, pour ne pas révéler quels comptes existent ; une connexion ou une réinitialisation réussie remet le compteur à zéro. Compteurs dans Redis, partagés par les workers Gunicorn ; IP réelle transmise par Nginx (`X-Forwarded-For`, `NUM_PROXIES = 1`) | V1 | Test automatique : la 6e tentative renvoie une erreur 429 |
 
 ### 2.2 Sécurité — autres mesures
 
@@ -760,6 +760,18 @@ Cette section permet à un autre développeur d'utiliser l'API sans lire le code
 
 ```json
 { "detail": "Email ou mot de passe incorrect." }
+```
+
+**429 Too Many Requests** — plus de 5 requêtes en une minute depuis la même adresse IP :
+
+```json
+{ "code": "RATE_LIMITED", "detail": "Requête ralentie. Disponible à nouveau dans 42 secondes." }
+```
+
+ou 5 échecs consécutifs pour cet email depuis cette adresse IP (15 minutes) :
+
+```json
+{ "code": "ACCOUNT_LOCKED", "detail": "Trop de tentatives. Réessaie dans 15 minutes ou réinitialise ton mot de passe." }
 ```
 
 #### Renouveler le jeton — `POST /api/auth/refresh/`
