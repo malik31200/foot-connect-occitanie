@@ -146,6 +146,24 @@ STATIC_URL = 'static/'
 CELERY_BROKER_URL = config('REDIS_URL', default='redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = config('REDIS_URL', default='redis://localhost:6379/0')
 
+# Cache : il garde les compteurs de tentatives (carte #50).
+# En production, Redis : un seul cache partagé par les 2 workers Gunicorn.
+# En local et en CI, sans CACHE_URL : un cache en mémoire, suffisant pour les tests.
+CACHE_URL = config('CACHE_URL', default='')
+if CACHE_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': CACHE_URL,
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        }
+    }
+
 # Custom User Model
 AUTH_USER_MODEL = 'users.User'
 
@@ -158,6 +176,17 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticated',
     ),
     'EXCEPTION_HANDLER': 'config.exceptions.custom_exception_handler',
+
+    # Un seul proxy (Nginx) devant Django : l'IP réelle est la dernière de X-Forwarded-For
+    'NUM_PROXIES': 1,
+
+    # Carte #50 : limite par IP sur les routes d'authentification (429 au-delà)
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '5/min',
+        'register': '5/min',
+        'forgot_password': '5/min',
+        'reset_password': '5/min',
+    },
 }
 
 # JWT

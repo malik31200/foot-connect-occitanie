@@ -1,4 +1,5 @@
 """Tests du format unique des erreurs de l'API(carte #52)"""
+from django.core.cache import cache
 from django.test import SimpleTestCase
 from rest_framework.test import APIClient, APITestCase
 
@@ -8,6 +9,10 @@ from config.test_helpers import client_for, make_user
 
 class ErrorFormatTests(APITestCase):
     """Chaque erreur de l'API doit avoir la forle { "code": ..., "detail": ... }"""
+    def setUp(self):
+        # Carte #50 : les compteurs de limitation sont dans le cache, qui n'est pas vidé entre les tests
+        cache.clear()
+
 
     def assert_error(self, response, status_code, code):
         self.assertEqual(response.status_code, status_code)
