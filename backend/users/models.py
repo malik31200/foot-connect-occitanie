@@ -32,6 +32,12 @@ class User(AbstractUser):
     def __str__(self):
         return self.email
 
+    def save(self, *args, **kwargs):
+        # Un email est le même quelle que soit la casse : on l'enregistre toujours en minuscules
+        if self.email:
+            self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
 
 class PasswordResetToken(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reset_tokens')
