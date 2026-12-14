@@ -10,13 +10,13 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django.conf import settings
+from django.db.models import F
 from .models import User, PasswordResetToken
 from .serializers import RegisterSerializer, UserSerializer, UserProfileSerializer, UpdateProfileSerializer
 from interactions.models import Follow, Block
 from config.exceptions import ApiError
 from config.permissions import require_admin
 from .lockout import is_locked, record_failure, reset_failures
-import secrets
 import requests as http_requests
 
 
@@ -125,11 +125,8 @@ class ForgotPasswordView(APIView):
 
         try:
             user = User.objects.get(email=email)
-            # Supprimer les anciens tokens
-            PasswordResetToken.objects.filter(user=user).delete()
-            # Générer un code à 6 chiffres
-            code = str(secrets.randbelow(900000) + 100000)
-            PasswordResetToken.objects.create(user=user, code=code)
+            # Remplace l'ancien code ; seul le haché est enregistré, le code en clair part par email
+            code = PasswordResetToken.create_for(user)
             send_reset_email(user.email, code)
         except User.DoesNotExist:
             pass  # Toujours répondre 200 pour ne pas révéler si l'email existe
@@ -152,14 +149,27 @@ class ResetPasswordView(APIView):
 
         try:
             user = User.objects.get(email=email)
-            token = PasswordResetToken.objects.get(user=user, code=code)
-
-        except (User.DoesNotExist, PasswordResetToken.DoesNotExist):
+        except User.DoesNotExist:
             raise ApiError('INVALID_CODE', 'Code invalide.')
+
+        # La base ne contient que le haché : on prend le dernier code de l'utilisateur, puis on le vérifie
+        token = PasswordResetToken.objects.filter(user=user).order_by('-created_at').first()
+        if token is None:
+            raise ApiError('INVALID_CODE', 'Code invalide.')
+
+        # Carte #39 : après 5 codes faux, ce code ne vaut plus rien, même s'il est bon
+        if token.is_locked():
+            raise ApiError('TOO_MANY_ATTEMPTS', "Trop d'essais. Demande un nouveau code.", 429)
 
         if not token.is_valid():
             token.delete()
             raise ApiError('CODE_EXPIRED', 'Code expiré. Demande un nouveau code.')
+
+        if not token.check_code(code):
+            # F() : l'addition est faite par la base, même si deux essais arrivent en même temps
+            token.attempts = F('attempts') + 1
+            token.save(update_fields=['attempts'])
+            raise ApiError('INVALID_CODE', 'Code invalide.')
 
         # Mêmes règles qu'à l'inscription (AUTH_PASSWORD_VALIDATORS)
         try:

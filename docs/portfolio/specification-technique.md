@@ -291,7 +291,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Mesure | Mise en œuvre dans Foot Connect Occitanie | Statut | Vérification |
 | --- | --- | --- | --- |
 | Protection contre l'injection SQL | Toutes les requêtes passent par l'ORM de Django, qui utilise des requêtes paramétrées. Aucune requête SQL écrite à la main (aucun `raw()`, `execute()` ni `extra()` dans le code). Les entrées sont validées par les serializers de Django REST Framework, sauf aujourd'hui les médias d'un post, le motif d'un signalement et l'existence du match choisi (bug B15, V1) | En place | Recherche de `raw(`, `execute(` dans le dépôt : aucun résultat |
-| Hachage des mots de passe | Algorithme PBKDF2-SHA256 de Django, avec un sel unique par utilisateur et plus d'un million d'itérations. Les codes de réinitialisation sont stockés en clair, mais ils expirent après 15 minutes et ne servent qu'une fois | En place | Colonne `password` de la table `users_user` : format `pbkdf2_sha256$…` |
+| Hachage des mots de passe | Algorithme PBKDF2-SHA256 de Django, avec un sel unique par utilisateur et plus d'un million d'itérations. Les codes de réinitialisation sont hachés de la même façon (`make_password`), expirent après 15 minutes, ne servent qu'une fois et sont invalidés après 5 essais faux | En place | Colonne `password` de la table `users_user` : format `pbkdf2_sha256$…` |
 | Chiffrement en transit | HTTPS (TLS) pour toutes les communications entre l'appli, le back-office et l'API, ainsi qu'avec Cloudflare R2 et Resend | En place | Navigateur : cadenas valide sur footconnect-occitanie.fr |
 | Chiffrement au repos | Photos et vidéos chiffrées en AES-256 par Cloudflare R2 ; sauvegardes de la base chiffrées en AES-256 (GPG) avant envoi hors du serveur (en place). La base PostgreSQL du VPS n'est pas chiffrée au niveau du disque : elle est protégée par l'accès au serveur (pare-feu, SSH par clé) et ne contient aucun mot de passe en clair (hachés) | En place | Réglages du bucket R2 ; fichier de sauvegarde illisible sans la clé |
 | Gestion des secrets | Les secrets (clé Django, clés R2, clé Resend, mot de passe de la base) sont dans un fichier `.env` sur le serveur, **en clair** : ce n'est pas du chiffrement. Ils sont protégés en étant hors du code et hors de Git (`.gitignore`), et le fichier n'est lisible que par le compte qui fait tourner l'API (`chmod 600`, V1). En V1, rotation des clés si une fuite est suspectée | En place (hors Git) / V1 (droits du fichier) | `.env` absent de l'historique Git ; `ls -l .env` affiche `-rw-------` |
@@ -525,7 +525,7 @@ Pour la lisibilité, le même schéma est découpé en trois zooms. Une table r�
 | Table | Rôle | Clé primaire | Clés étrangères |
 | --- | --- | --- | --- |
 | `users_user` | Comptes : email (identifiant de connexion), nom d'utilisateur, mot de passe haché, rôle (`user` ou `admin`), rôle sportif, avatar, club affiché sur le profil (`club_name`) | `id` | — |
-| `users_passwordresettoken` | Codes de réinitialisation du mot de passe, valables 15 minutes | `id` | `user_id` |
+| `users_passwordresettoken` | Codes de réinitialisation du mot de passe, stockés hachés, valables 15 minutes, avec le nombre d'essais faux | `id` | `user_id` |
 | `users_emailverificationcode` (V1) | Codes de vérification de l'email, stockés hachés, avec le nombre d'essais | `id` | `user_id` |
 | `users_devicetoken` (V1) | Jetons Expo Push des téléphones de l'utilisateur, pour les notifications | `id` | `user_id` |
 | `users_dailyactivity` | Une ligne par utilisateur et par jour d'utilisation (statistiques) | `id` | `user_id` |
@@ -801,7 +801,7 @@ ou 5 échecs consécutifs pour cet email depuis cette adresse IP (15 minutes) :
 #### Mot de passe oublié — `POST /api/auth/forgot-password/` puis `POST /api/auth/reset-password/`
 
 1. `forgot-password` reçoit `{ "email": "…" }` et envoie un code à 6 chiffres par email (via Resend). Si l'email est fourni, il répond toujours **200** avec le même message, que l'email existe ou non (**400** « Email requis. » si le champ est vide) : `{ "detail": "Si cet email est enregistré, un code a été envoyé." }`.
-2. `reset-password` reçoit `{ "email": "…", "code": "482913", "new_password": "…" }`. **200 :** `{ "detail": "Mot de passe mis à jour avec succès." }`. **400 :** `{ "detail": "Code invalide." }` ou `{ "detail": "Code expiré. Demande un nouveau code." }` (code valable 15 minutes).
+2. `reset-password` reçoit `{ "email": "…", "code": "482913", "new_password": "…" }`. **200 :** `{ "detail": "Mot de passe mis à jour avec succès." }`. **400 :** `{ "code": "INVALID_CODE", "detail": "Code invalide." }` ou `{ "code": "CODE_EXPIRED", "detail": "Code expiré. Demande un nouveau code." }` (code valable 15 minutes). **429 :** `{ "code": "TOO_MANY_ATTEMPTS", "detail": "Trop d'essais. Demande un nouveau code." }` après 5 codes faux, même si le 6e est le bon ; un nouveau `forgot-password` remplace le code bloqué. Le code est stocké haché : la base ne contient jamais le code en clair.
 
 #### Liste des matchs — `GET /api/matches/`
 

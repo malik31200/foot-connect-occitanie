@@ -4,7 +4,7 @@ from django.urls import reverse
 from rest_framework.test import APITestCase
 from rest_framework import status
 from .models import User, PasswordResetToken
-from .views import LoginView
+from .views import LoginView, ResetPasswordView
 
 class AuthTests(APITestCase):
     def setUp(self):
@@ -166,10 +166,11 @@ class AccountTests(APITestCase):
 
     def test_reset_password_uses_same_rules_as_register(self):
         from .models import PasswordResetToken
-        PasswordResetToken.objects.create(user=self.user, code='482913')
-        data = {'email': 'sophie@example.com','code': '482913', 'new_password': 'abc123'}
+        code = PasswordResetToken.create_for(self.user)
+        data = {'email': 'sophie@example.com','code': code, 'new_password': 'abc123'}
         response = self.client.post('/api/auth/reset-password/', data, format='json')
         self.assertEqual(response.status_code, 400)
+        self.assertIn('new_password', response.data['fields'])
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('Football2026!'))
 
@@ -248,8 +249,8 @@ class AccountTests(APITestCase):
 
     def test_reset_password_with_valid_code(self):
         from .models import PasswordResetToken
-        PasswordResetToken.objects.create(user=self.user, code='482913')
-        data = {'email': 'sophie@example.com', 'code': '482913', 'new_password': 'NouveauMdp2026!'}
+        code = PasswordResetToken.create_for(self.user)
+        data = {'email': 'sophie@example.com', 'code': code, 'new_password': 'NouveauMdp2026!'}
         response = self.client.post('/api/auth/reset-password/', data, format='json')
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
@@ -260,11 +261,11 @@ class AccountTests(APITestCase):
         from datetime import timedelta
         from django.utils import timezone
         from .models import PasswordResetToken
-        token = PasswordResetToken.objects.create(user=self.user, code='482913')
+        code = PasswordResetToken.create_for(self.user)
         wrong = self.client.post('/api/auth/reset-password/', {'email': 'sophie@example.com', 'code': '000000', 'new_password': 'NouveauMdp2026!'}, format='json')
         self.assertEqual(wrong.status_code, 400)
-        PasswordResetToken.objects.filter(id=token.id).update(created_at=timezone.now() - timedelta(minutes=16))
-        expired = self.client.post('/api/auth/reset-password/', {'email': 'sophie@example.com', 'code': '482913', 'new_password': 'NouveauMdp2026!'}, format='json')
+        PasswordResetToken.objects.filter(user=self.user).update(created_at=timezone.now() - timedelta(minutes=16))
+        expired = self.client.post('/api/auth/reset-password/', {'email': 'sophie@example.com', 'code': code, 'new_password': 'NouveauMdp2026!'}, format='json')
         self.assertEqual(expired.status_code, 400)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('Football2026!'))
@@ -380,8 +381,55 @@ class LoginLockTests(APITestCase):
 
     def test_successful_reset_clears_failures(self):
         self.fail(5)
-        PasswordResetToken.objects.create(user=self.user, code='482913')
-        data = {'email': 'sophie@example.com', 'code': '482913', 'new_password': 'Toulouse2026!'}
+        code = PasswordResetToken.create_for(self.user)
+        data = {'email': 'sophie@example.com', 'code': code, 'new_password': 'Toulouse2026!'}
         response = self.client.post('/api/auth/reset-password/', data, format='json', REMOTE_ADDR='10.0.0.1')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.login('Toulouse2026!').status_code, 200)
+
+
+class ResetCodeTests(APITestCase):
+    """Carte #39 : code de réinitialisation  haché en base, invalide après 5 essais faux."""
+
+
+    WRONG_CODE = '000000' # jamais généré : les codes vont de 100000 à 999999
+
+    def setUp(self):
+        cache.clear()
+        # On isole la limite par code : la limite par minute (#50) a ses propres tests
+        patcher = mock.patch.object(ResetPasswordView, 'throttle_classes', [])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.user = User.objects.create_user(
+            username='sophie', email='sophie@example.com', password='Football2026!'
+        )
+        self.code = PasswordResetToken.create_for(self.user)
+
+    def reset(self, code, ip='10.0.0.1'):
+        data = {'email': 'sophie@example.com', 'code': code, 'new_password': 'Toulouse2026!'}
+        return self.client.post('/api/auth/reset-password/', data, format='json', REMOTE_ADDR=ip)
+
+    def test_code_is_hashed_in_database(self):
+        token = PasswordResetToken.objects.get(user=self.user)
+        self.assertNotEqual(token.code, self.code)
+        self.assertTrue(token.check_code(self.code))
+
+    def test_sixth_attempt_is_refused_even_with_right_code(self):
+        for _ in range(5):
+            self.assertEqual(self.reset(self.WRONG_CODE).data['code'], 'INVALID_CODE')
+        response = self.reset(self.code)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data['code'], 'TOO_MANY_ATTEMPTS')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('Football2026!'))
+
+    def test_attempts_are_counted_per_code_whatever_the_ip(self):
+        for i in range(5):
+            self.reset(self.WRONG_CODE, ip=f'10.0.0.{i}')
+        self.assertEqual(self.reset(self.code, ip='10.0.0.99').status_code, 429)
+
+    def test_new_code_works_after_lock(self):
+        for _ in range(5):
+            self.reset(self.WRONG_CODE)
+        new_code = PasswordResetToken.create_for(self.user)
+        self.assertEqual(self.reset(new_code).status_code, 200)

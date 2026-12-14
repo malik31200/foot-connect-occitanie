@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
 from datetime import timedelta
+import secrets
+from django.contrib.auth.hashers import make_password, check_password
 
 
 class User(AbstractUser):
@@ -40,9 +42,28 @@ class User(AbstractUser):
 
 
 class PasswordResetToken(models.Model):
+    MAX_ATTEMPTS = 5
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reset_tokens')
-    code = models.CharField(max_length=6)
+    # Haché comme un mot de passe : la base ne contient jamais le code en clair (carte #39)
+
+    code = models.CharField(max_length=128)
+    attempts = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @classmethod
+    def create_for(cls, user):
+        """Remplace le code de l'utilisateur et renvoie le nouveau code en clair (à envoyer par email)."""
+        cls.objects.filter(user=user).delete()
+        raw_code = str(secrets.randbelow(900000) + 100000)
+        cls.objects.create(user=user, code=make_password(raw_code))
+        return raw_code
+
+    def check_code(self, raw_code):
+        return check_password(raw_code, self.code)
+
+    def is_locked(self):
+        return self.attempts >= self.MAX_ATTEMPTS
 
     def is_valid(self):
         return timezone.now() < self.created_at + timedelta(minutes=15)
