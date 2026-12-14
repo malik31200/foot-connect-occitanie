@@ -243,6 +243,24 @@ class VerifyEmailView(APIView):
         return Response({'email_verified': True})
 
 
+class ResendVerificationView(APIView):
+    permission_classes = [IsAuthenticated]
+    # Connecté : DRF compte par compte (request.user.pk), pas par IP
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'resend_verification'
+
+    def post(self, request):
+        user = request.user
+        if user.email_verified:
+            raise ApiError('ALREADY_VERIFIED', 'Ton email est déjà vérifié.', 409)
+
+        # create_for supprime l'ancien code : il ne marche plus, et le compteur d'essais repart à zéro
+        code = EmailVerificationCode.create_for(user)
+        # Comme pour le mot de passe oublié : on répond 200 même si l'envoi échoue, l'utilisateur pourra réessayer
+        send_verification_email(user.email, code)
+        return Response({'detail': 'Un nouveau code a été envoyé.'})
+
+
 class UserProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
