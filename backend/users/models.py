@@ -27,6 +27,8 @@ class User(AbstractUser):
     sport_role = models.CharField(max_length=20, choices=SPORT_ROLE_CHOICES, default='supporter')
     avatar_url = models.URLField(blank=True, null=True)
     club_name = models.CharField(max_length=100, blank=True, null=True)
+    # Carte #74 : faux à l'inscription, vrai après saisie du code reçu par email
+    email_verified = models.BooleanField(default=False)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
@@ -41,15 +43,19 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
 
-class PasswordResetToken(models.Model):
+class OneTimeCode(models.Model):
+    """Code à 6 chiffres envoyé par email : haché, valable 15 minutes, 5 essais au maximum.
+    Classe abstraite : elle n'a pas de table, chaque classe fille a la sienne (cartes #39 et #74)."""
     MAX_ATTEMPTS = 5
+    VALIDITY = timedelta(minutes=15)
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reset_tokens')
-    # Haché comme un mot de passe : la base ne contient jamais le code en clair (carte #39)
-
+    # Haché comme un mot de passe : la base ne contient jamais le code en clair
     code = models.CharField(max_length=128)
     attempts = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        abstract = True
 
     @classmethod
     def create_for(cls, user):
@@ -66,10 +72,21 @@ class PasswordResetToken(models.Model):
         return self.attempts >= self.MAX_ATTEMPTS
 
     def is_valid(self):
-        return timezone.now() < self.created_at + timedelta(minutes=15)
+        return timezone.now() < self.created_at + self.VALIDITY
+
+
+class PasswordResetToken(OneTimeCode):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reset_tokens')
 
     def __str__(self):
         return f"Reset token for {self.user.email}"
+
+
+class EmailVerificationCode(OneTimeCode):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='verification_codes')
+
+    def __str__(self):
+        return f"Verification code for {self.user.email}"
 
 
 class DailyActivity(models.Model):

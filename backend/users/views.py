@@ -11,7 +11,7 @@ from rest_framework.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django.conf import settings
 from django.db.models import F
-from .models import User, PasswordResetToken
+from .models import User, PasswordResetToken, EmailVerificationCode
 from .serializers import RegisterSerializer, UserSerializer, UserProfileSerializer, UpdateProfileSerializer
 from interactions.models import Follow, Block
 from config.exceptions import ApiError
@@ -20,8 +20,11 @@ from .lockout import is_locked, record_failure, reset_failures
 import requests as http_requests
 
 
-def send_reset_email(to_email, code):
-    """Envoie un email de réinitialisation via l'API Resend."""
+def send_code_email(to_email, subject, intro, code):
+    """Envoie un email contenant un code à 6 chiffres via l'API Resend. Renvoie True si l'envoi a réussi."""
+    # Sans clé (en local et dans la CI), on n'appelle jamais Resend
+    if not settings.RESEND_API_KEY:
+        return False
     try:
         resp = http_requests.post(
             'https://api.resend.com/emails',
@@ -32,16 +35,16 @@ def send_reset_email(to_email, code):
             json={
                 'from': 'Foot Connect Occitanie <noreply@footconnect-occitanie.fr>',
                 'to': [to_email],
-                'subject': 'Réinitialisation de ton mot de passe – Foot Connect',
+                'subject': subject,
                 'html': f'''
                     <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:32px;">
                         <h1 style="color:#E4002B;margin-bottom:8px;">Foot Connect Occitanie</h1>
-                        <p style="color:#5C564F;margin-bottom:24px;">Tu as demandé à réinitialiser ton mot de passe.</p>
+                        <p style="color:#5C564F;margin-bottom:24px;">{intro}</p>
                         <div style="background:#F6F3EE;border-radius:12px;padding:24px;text-align:center;margin-bottom:24px;">
                             <p style="margin:0 0 8px;color:#5C564F;font-size:14px;">Ton code (valable 15 minutes) :</p>
                             <span style="font-size:42px;font-weight:800;letter-spacing:12px;color:#E4002B;">{code}</span>
                         </div>
-                        <p style="color:#A8A29B;font-size:13px;">Si tu n'as pas demandé cette réinitialisation, ignore cet email.</p>
+                        <p style="color:#A8A29B;font-size:13px;">Si tu n'es pas à l'origine de cette demande, ignore cet email.</p>
                     </div>
                 ''',
             },
@@ -52,6 +55,19 @@ def send_reset_email(to_email, code):
         return False
 
 
+def send_reset_email(to_email, code):
+    return send_code_email(
+        to_email, 'Réinitialisation de ton mot de passe – Foot Connect',
+        'Tu as demandé à réinitialiser ton mot de passe.', code,
+    )
+
+
+def send_verification_email(to_email, code):
+    return send_code_email(
+        to_email, 'Confirme ton adresse email – Foot Connect',
+        'Bienvenue ! Saisis ce code dans l\'appli pour confirmer ton adresse email.', code,
+    )
+
 class RegisterView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -61,7 +77,16 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        if settings.EMAIL_VERIFICATION_ENABLED:
+            # Carte #74 : compte créé non vérifié, code envoyé par email ; un échec d'envoi ne bloque pas l'inscription
+            code = EmailVerificationCode.create_for(user)
+            send_verification_email(user.email, code)
+        else:
+            # Interrupteur éteint : l'appli ne sait pas encore saisir le code, le compte est vérifié d'office
+            user.email_verified = True
+            user.save(update_fields=['email_verified'])
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
@@ -185,6 +210,37 @@ class ResetPasswordView(APIView):
         reset_failures(request, email)
 
         return Response({'detail': 'Mot de passe mis à jour avec succès.'})
+
+
+class VerifyEmailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        code = str(request.data.get('code', '')).strip()
+
+        if user.email_verified:
+            raise ApiError('ALREADY_VERIFIED', 'Ton email est déjà vérifié.', 409)
+
+        token = EmailVerificationCode.objects.filter(user=user).order_by('-created_at').first()
+        if token is None or not code:
+            raise ApiError('INVALID_CODE', 'Code incorrect.')
+
+        if token.is_locked():
+            raise ApiError('TOO_MANY_ATTEMPTS', "Trop d'essais. Demande un nouveau code.", 429)
+
+        if not token.is_valid():
+            raise ApiError('CODE_EXPIRED', 'Code expiré. Demande un nouveau code.')
+
+        if not token.check_code(code):
+            token.attempts = F('attempts') + 1
+            token.save(update_fields=['attempts'])
+            raise ApiError('INVALID_CODE', 'Code incorrect.')
+
+        user.email_verified = True
+        user.save(update_fields=['email_verified'])
+        token.delete()
+        return Response({'email_verified': True})
 
 
 class UserProfileView(APIView):

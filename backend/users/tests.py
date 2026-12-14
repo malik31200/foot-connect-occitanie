@@ -1,9 +1,12 @@
+from datetime import timedelta
+from django.utils import timezone
 from unittest import mock
 from django.core.cache import cache
 from django.urls import reverse
-from rest_framework.test import APITestCase
+from django.test import override_settings
+from rest_framework.test import APITestCase, APIClient
 from rest_framework import status
-from .models import User, PasswordResetToken
+from .models import User, PasswordResetToken, EmailVerificationCode
 from .views import LoginView, ResetPasswordView
 
 class AuthTests(APITestCase):
@@ -433,3 +436,92 @@ class ResetCodeTests(APITestCase):
             self.reset(self.WRONG_CODE)
         new_code = PasswordResetToken.create_for(self.user)
         self.assertEqual(self.reset(new_code).status_code, 200)
+
+
+class EmailVerificationTests(APITestCase):
+    """Carte #74 : code de vérification envoyé à l'inscription, haché, 5 essais au maximum."""
+
+    WRONG_CODE = '000000'
+
+    def setUp(self):
+        cache.clear()
+        from config.test_helpers import make_user, client_for
+        self.user = make_user('sophie')
+        self.code = EmailVerificationCode.create_for(self.user)
+        self.client = client_for(self.user)
+
+    def verify(self, code):
+        return self.client.post('/api/auth/verify-email/', {'code': code}, format='json')
+
+    @override_settings(EMAIL_VERIFICATION_ENABLED=True)
+    def test_register_sends_a_hashed_code(self):
+        data = {'username': 'lucas', 'email': 'lucas@example.com', 'password': 'Football2026!'}
+        with mock.patch('users.views.send_verification_email', return_value=True) as send:
+            response = APIClient().post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, 201)
+        user = User.objects.get(email='lucas@example.com')
+        self.assertFalse(user.email_verified)
+        self.assertEqual(send.call_count, 1)
+        sent_email, sent_code = send.call_args.args
+        self.assertEqual(sent_email, 'lucas@example.com')
+        token = EmailVerificationCode.objects.get(user=user)
+        self.assertNotEqual(token.code, sent_code)
+        self.assertTrue(token.check_code(sent_code))
+
+    @override_settings(EMAIL_VERIFICATION_ENABLED=False)
+    def test_register_without_verification_marks_account_verified(self):
+        data = {'username': 'lucas', 'email': 'lucas@example.com', 'password': 'Football2026!'}
+        with mock.patch('users.views.send_verification_email', return_value=True) as send:
+            response = APIClient().post('/api/auth/register/', data, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertIs(response.data['email_verified'], True)
+        user = User.objects.get(email='lucas@example.com')
+        self.assertTrue(user.email_verified)
+        self.assertEqual(send.call_count, 0)
+        self.assertFalse(EmailVerificationCode.objects.filter(user=user).exists())
+
+    def test_right_code_verifies_email(self):
+        response = self.verify(self.code)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {'email_verified': True})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.email_verified)
+        self.assertFalse(EmailVerificationCode.objects.filter(user=self.user).exists())
+
+    def test_wrong_code_is_counted(self):
+        response = self.verify(self.WRONG_CODE)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'INVALID_CODE')
+        self.assertEqual(EmailVerificationCode.objects.get(user=self.user).attempts, 1)
+
+    def test_expired_code_is_refused(self):
+        EmailVerificationCode.objects.filter(user=self.user).update(
+            created_at=timezone.now() - timedelta(minutes=16)
+        )
+        response = self.verify(self.code)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'CODE_EXPIRED')
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.email_verified)
+
+    def test_sixth_attempt_is_refused_even_with_right_code(self):
+        for _ in range(5):
+            self.verify(self.WRONG_CODE)
+        response = self.verify(self.code)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data['code'], 'TOO_MANY_ATTEMPTS')
+
+    def test_already_verified_returns_409(self):
+        User.objects.filter(id=self.user.id).update(email_verified=True)
+        response = self.verify(self.code)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'ALREADY_VERIFIED')
+
+    def test_verify_requires_login(self):
+        response = APIClient().post('/api/auth/verify-email/', {'code': self.code}, format='json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_me_returns_email_verified(self):
+        response = self.client.get('/api/auth/me/')
+        self.assertIs(response.data['email_verified'], False)
+    

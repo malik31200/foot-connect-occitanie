@@ -25,7 +25,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'role', 'sport_role', 'avatar_url', 'club_name']
+        fields = ['id', 'username', 'email', 'role', 'sport_role', 'avatar_url', 'club_name', 'email_verified']
+        read_only_fields = ['email_verified']
 
 
 class UserProfileSerializer(serializers.ModelSerializer):

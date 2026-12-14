@@ -263,6 +263,10 @@ LOGGING = {
 # Resend — envoi emails transactionnels
 RESEND_API_KEY = config("RESEND_API_KEY", default="")
 
+# Carte #74 : vérification de l'email à l'inscription.
+# Éteinte tant que l'appli n'a pas l'écran de saisie du code (#76) : les nouveaux comptes sont vérifiés d'office.
+EMAIL_VERIFICATION_ENABLED = config('EMAIL_VERIFICATION_ENABLED', default=False, cast=bool)
+
 # Cloudflare R2 — stockage médias
 R2_ACCOUNT_ID = config("R2_ACCOUNT_ID", default="")
 R2_ACCESS_KEY_ID = config("R2_ACCESS_KEY_ID", default="")
