@@ -524,4 +524,75 @@ class EmailVerificationTests(APITestCase):
     def test_me_returns_email_verified(self):
         response = self.client.get('/api/auth/me/')
         self.assertIs(response.data['email_verified'], False)
+
+
+class ResendVerificationTests(APITestCase):
+    """Carte #75 : redemander un code de vérification, au plus une fois par minute et par compte."""
+
+    URL = '/api/auth/resend-verification/'
+
+    def setUp(self):
+        cache.clear()
+        from config.test_helpers import make_user, client_for
+        self.make_user, self.client_for = make_user, client_for
+        self.user = make_user('sophie')
+        self.old_code = EmailVerificationCode.create_for(self.user)
+        self.client = client_for(self.user)
+
+    def resend(self, client=None, sent=True):
+        with mock.patch('users.views.send_verification_email', return_value=sent) as send:
+            response = (client or self.client).post(self.URL)
+        return response, send
+
+    def verify(self, code):
+        return self.client.post('/api/auth/verify-email/', {'code': code}, format='json')
+
+    def test_new_code_replaces_old_one(self):
+        response, send = self.resend()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {'detail': 'Un nouveau code a été envoyé.'})
+        self.assertEqual(send.call_count, 1)
+        sent_email, new_code = send.call_args.args
+        self.assertEqual(sent_email, 'sophie@example.com')
+        self.assertEqual(EmailVerificationCode.objects.filter(user=self.user).count(), 1)
+        if new_code != self.old_code:  # une chance sur 900 000 de tirer le même code
+            self.assertEqual(self.verify(self.old_code).data['code'], 'INVALID_CODE')
+        self.assertEqual(self.verify(new_code).status_code, 200)
+
+    def test_second_request_within_a_minute_is_limited(self):
+        self.resend()
+        response, send = self.resend()
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data['code'], 'RATE_LIMITED')
+        self.assertEqual(send.call_count, 0)
+
+    def test_limit_is_counted_per_account(self):
+        self.resend()
+        other = self.make_user('lucas')
+        response, _ = self.resend(self.client_for(other))
+        self.assertEqual(response.status_code, 200)
+
+    def test_already_verified_returns_409(self):
+        User.objects.filter(id=self.user.id).update(email_verified=True)
+        response, send = self.resend()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'ALREADY_VERIFIED')
+        self.assertEqual(send.call_count, 0)
+
+    def test_resend_requires_login(self):
+        response, _ = self.resend(APIClient())
+        self.assertEqual(response.status_code, 401)
+
+    def test_send_failure_still_returns_200(self):
+        response, send = self.resend(sent=False)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(send.call_count, 1)
+
+    def test_new_code_unlocks_after_5_wrong_codes(self):
+        for _ in range(5):
+            self.verify('000000')
+        self.assertEqual(self.verify(self.old_code).status_code, 429)
+        _, send = self.resend()
+        new_code = send.call_args.args[1]
+        self.assertEqual(self.verify(new_code).status_code, 200)
     

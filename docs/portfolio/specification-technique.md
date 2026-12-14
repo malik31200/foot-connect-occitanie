@@ -975,7 +975,7 @@ Un utilisateur qui n'est pas participant reçoit **403** ; une conversation inex
 
 ### 6.4 Contrats des nouvelles fonctionnalités (V1)
 
-Le contrat de ces routes est fixé avant le code, et les tests automatiques sont écrits à partir de ces exemples ; elles sont développées au fil de la V1 (`verify-email` : carte #74). Toutes renvoient les erreurs au format V1 : `{ "code": "…", "detail": "…" }`, en français.
+Le contrat de ces routes est fixé avant le code, et les tests automatiques sont écrits à partir de ces exemples ; elles sont développées au fil de la V1 (`verify-email` : carte #74 ; `resend-verification` : carte #75). Toutes renvoient les erreurs au format V1 : `{ "code": "…", "detail": "…" }`, en français.
 
 #### Inscription — `POST /api/auth/register/` (modifiée en V1)
 
@@ -1009,7 +1009,7 @@ Le contrat de ces routes est fixé avant le code, et les tests automatiques sont
 
 **Accès :** connecté, sans corps. L'ancien code est invalidé. Limité à une demande par minute.
 
-**200 OK :** `{ "detail": "Un nouveau code a été envoyé." }` · **429 :** `{ "code": "RATE_LIMITED", "detail": "Attends une minute avant de demander un nouveau code." }`
+**200 OK :** `{ "detail": "Un nouveau code a été envoyé." }` (même si l'envoi de l'email échoue : l'utilisateur peut réessayer une minute plus tard) · **409 :** `{ "code": "ALREADY_VERIFIED", "detail": "Ton email est déjà vérifié." }` · **429 :** `{ "code": "RATE_LIMITED", "detail": "Requête ralentie. Disponible à nouveau dans 42 secondes." }` (message de DRF, identique sur toute l'API ; limite comptée par compte)
 
 **Règle commune :** tant que `email_verified` vaut `false`, `POST /posts/`, `POST /posts/{id}/comments/` et `POST /conversations/{id}/messages/` renvoient **403** `{ "code": "EMAIL_NOT_VERIFIED", "detail": "Vérifie ton email pour publier." }`. Les comptes créés avant la V1, et ceux créés tant que l'interrupteur `EMAIL_VERIFICATION_ENABLED` est éteint, sont marqués vérifiés.
 
