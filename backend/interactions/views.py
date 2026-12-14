@@ -4,7 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from config.exceptions import ApiError
-from config.permissions import is_admin, require_admin
+from config.permissions import is_admin, require_admin, require_verified_email
 from posts.models import Post
 from users.models import User
 from .models import Like, Comment, Follow, Block, Report, CommentLike, CommentReport
@@ -38,6 +38,11 @@ class CommentViewSet(viewsets.ModelViewSet):
         post = get_object_or_404(Post, id=self.kwargs['post_id'])
         # Seulement les commentaires de premier niveau (pas les réponses)
         return Comment.objects.filter(post=post, parent=None).select_related('author').prefetch_related('likes', 'replies__author', 'replies__likes')
+
+    def create(self, request, *args, **kwargs):
+        # Vérifié avant la validation du contenu : un compte non vérifié reçoit 403, pas une erreur de champ
+        require_verified_email(request.user)
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         post = get_object_or_404(Post, id=self.kwargs['post_id'])

@@ -446,7 +446,7 @@ class EmailVerificationTests(APITestCase):
     def setUp(self):
         cache.clear()
         from config.test_helpers import make_user, client_for
-        self.user = make_user('sophie')
+        self.user = make_user('sophie', email_verified=False)
         self.code = EmailVerificationCode.create_for(self.user)
         self.client = client_for(self.user)
 
@@ -535,7 +535,7 @@ class ResendVerificationTests(APITestCase):
         cache.clear()
         from config.test_helpers import make_user, client_for
         self.make_user, self.client_for = make_user, client_for
-        self.user = make_user('sophie')
+        self.user = make_user('sophie', email_verified=False)
         self.old_code = EmailVerificationCode.create_for(self.user)
         self.client = client_for(self.user)
 
@@ -568,7 +568,7 @@ class ResendVerificationTests(APITestCase):
 
     def test_limit_is_counted_per_account(self):
         self.resend()
-        other = self.make_user('lucas')
+        other = self.make_user('lucas', email_verified=False)
         response, _ = self.resend(self.client_for(other))
         self.assertEqual(response.status_code, 200)
 

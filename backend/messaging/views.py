@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from config.exceptions import ApiError
+from config.permissions import require_verified_email
 from users.models import User
 from .models import Conversation, Message
 from .serializers import ConversationSerializer, MessageSerializer
@@ -59,6 +60,7 @@ class MessageListView(APIView):
         return Response(MessageSerializer(messages, many=True).data)
     
     def post(self, request, conversation_id):
+        require_verified_email(request.user)
         conversation = get_object_or_404(Conversation, id=conversation_id)
 
         require_participant(conversation, request.user)

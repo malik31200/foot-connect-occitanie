@@ -3,7 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from config.exceptions import ApiError
-from config.permissions import is_admin
+from config.permissions import is_admin, require_verified_email
 from .models import Post, PostMedia
 from .serializers import PostSerializer
 from interactions.models import Follow, Block
@@ -41,6 +41,7 @@ class PostViewSet(viewsets.ModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
+        require_verified_email(request.user)
         medias_data  = request.data.get('medias', [])
         if not medias_data:
             raise ApiError('VALIDATION_ERROR', 'Au moins un média est requis.')
@@ -77,6 +78,7 @@ class MediaPresignView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        require_verified_email(request.user)
         file_name = request.data.get('file_name', 'upload')
         content_type = request.data.get('content_type', 'application/octet-stream')
 
