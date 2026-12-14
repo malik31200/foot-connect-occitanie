@@ -975,11 +975,11 @@ Un utilisateur qui n'est pas participant reçoit **403** ; une conversation inex
 
 ### 6.4 Contrats des nouvelles fonctionnalités (V1)
 
-Ces routes ne sont pas encore développées : leur contrat est fixé avant le code, et les tests automatiques seront écrits à partir de ces exemples. Toutes renvoient les erreurs au format V1 : `{ "code": "…", "detail": "…" }`, en français.
+Le contrat de ces routes est fixé avant le code, et les tests automatiques sont écrits à partir de ces exemples ; elles sont développées au fil de la V1 (`verify-email` : carte #74). Toutes renvoient les erreurs au format V1 : `{ "code": "…", "detail": "…" }`, en français.
 
 #### Inscription — `POST /api/auth/register/` (modifiée en V1)
 
-**Accès :** public. **Corps :** `username`, `email`, `password` (12 caractères minimum, 3 types de caractères, pas trop courant), `sport_role` (enregistré, bug B14 corrigé), `accepted_terms` (doit valoir `true`, date enregistrée dans `terms_accepted_at`), `age_confirmed` (doit valoir `true` : 15 ans ou plus, ou accord parental). Le compte est créé avec `email_verified = false` et un code est envoyé par email.
+**Accès :** public. **Corps :** `username`, `email`, `password` (12 caractères minimum, 3 types de caractères, pas trop courant), `sport_role` (enregistré, bug B14 corrigé), `accepted_terms` (doit valoir `true`, date enregistrée dans `terms_accepted_at`), `age_confirmed` (doit valoir `true` : 15 ans ou plus, ou accord parental). Le compte est créé avec `email_verified = false` et un code est envoyé par email. Cet envoi est commandé par l'interrupteur `EMAIL_VERIFICATION_ENABLED` (fichier `.env`, éteint par défaut) : tant que l'appli n'a pas l'écran de saisie du code (#76), il reste éteint en production, le compte est vérifié d'office et aucun email n'est envoyé.
 
 **201 Created**
 
@@ -1011,7 +1011,7 @@ Ces routes ne sont pas encore développées : leur contrat est fixé avant le co
 
 **200 OK :** `{ "detail": "Un nouveau code a été envoyé." }` · **429 :** `{ "code": "RATE_LIMITED", "detail": "Attends une minute avant de demander un nouveau code." }`
 
-**Règle commune :** tant que `email_verified` vaut `false`, `POST /posts/`, `POST /posts/{id}/comments/` et `POST /conversations/{id}/messages/` renvoient **403** `{ "code": "EMAIL_NOT_VERIFIED", "detail": "Vérifie ton email pour publier." }`. Les comptes créés avant la V1 sont marqués vérifiés.
+**Règle commune :** tant que `email_verified` vaut `false`, `POST /posts/`, `POST /posts/{id}/comments/` et `POST /conversations/{id}/messages/` renvoient **403** `{ "code": "EMAIL_NOT_VERIFIED", "detail": "Vérifie ton email pour publier." }`. Les comptes créés avant la V1, et ceux créés tant que l'interrupteur `EMAIL_VERIFICATION_ENABLED` est éteint, sont marqués vérifiés.
 
 #### Changer son mot de passe — `POST /api/auth/change-password/`
 
