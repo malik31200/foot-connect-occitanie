@@ -14,9 +14,12 @@ PARIS = ZoneInfo('Europe/Paris')
 PASSWORD = 'Football2026!'
 
 
-def make_user(username, role='user', **extra):
+def make_user(username, role='user', email_verified=True, **extra):
+    """Compte de test, vérifié par défaut comme les comptes de production.
+    Passer email_verified=False pour simuler un nouvel inscrit (cartes #74, #75, #77)."""
     return User.objects.create_user(
-        username=username, email=f'{username}@example.com', password=PASSWORD, role=role, **extra
+        username=username, email=f'{username}@example.com', password=PASSWORD,
+        role=role, email_verified=email_verified, **extra
     )
 
 

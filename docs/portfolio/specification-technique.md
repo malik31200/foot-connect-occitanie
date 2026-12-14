@@ -1011,7 +1011,7 @@ Le contrat de ces routes est fixé avant le code, et les tests automatiques sont
 
 **200 OK :** `{ "detail": "Un nouveau code a été envoyé." }` (même si l'envoi de l'email échoue : l'utilisateur peut réessayer une minute plus tard) · **409 :** `{ "code": "ALREADY_VERIFIED", "detail": "Ton email est déjà vérifié." }` · **429 :** `{ "code": "RATE_LIMITED", "detail": "Requête ralentie. Disponible à nouveau dans 42 secondes." }` (message de DRF, identique sur toute l'API ; limite comptée par compte)
 
-**Règle commune :** tant que `email_verified` vaut `false`, `POST /posts/`, `POST /posts/{id}/comments/` et `POST /conversations/{id}/messages/` renvoient **403** `{ "code": "EMAIL_NOT_VERIFIED", "detail": "Vérifie ton email pour publier." }`. Les comptes créés avant la V1, et ceux créés tant que l'interrupteur `EMAIL_VERIFICATION_ENABLED` est éteint, sont marqués vérifiés.
+**Règle commune :** tant que `email_verified` vaut `false`, `POST /posts/`, `POST /media/presign/`, `POST /posts/{id}/comments/` et `POST /conversations/{id}/messages/` renvoient **403** `{ "code": "EMAIL_NOT_VERIFIED", "detail": "Vérifie ton email pour publier." }`. Les comptes créés avant la V1, et ceux créés tant que l'interrupteur `EMAIL_VERIFICATION_ENABLED` est éteint, sont marqués vérifiés.
 
 #### Changer son mot de passe — `POST /api/auth/change-password/`
 
@@ -1071,11 +1071,13 @@ Le contrat de ces routes est fixé avant le code, et les tests automatiques sont
 
 #### Obtenir une URL d'envoi — `POST /api/media/presign/` (modifiée en V1)
 
-**Accès :** connecté. **Corps :** `{ "content_type": "image/jpeg", "file_size": 2480312 }`. Types acceptés : `image/jpeg`, `image/png`, `image/heic`, `video/mp4`, `video/quicktime` ; taille maximale 10 Mo pour une photo, 100 Mo pour une vidéo. Le type et la taille sont inscrits dans la signature : R2 refuse un fichier différent.
+**Accès :** connecté et email vérifié. **Corps :** `{ "content_type": "image/jpeg", "file_size": 2480312 }`. Types acceptés : `image/jpeg`, `image/png`, `image/heic`, `video/mp4`, `video/quicktime` ; taille maximale 10 Mo pour une photo, 100 Mo pour une vidéo. Le type et la taille sont inscrits dans la signature : R2 refuse un fichier différent.
 
 **200 OK :** `{ "upload_url": "https://…r2.cloudflarestorage.com/…/uploads/104/<uuid>.jpg?X-Amz-Signature=…", "public_url": "https://pub-….r2.dev/uploads/104/<uuid>.jpg", "expires_in": 3600 }`
 
 **400 :** `{ "code": "UNSUPPORTED_TYPE", "detail": "Seules les photos (JPEG, PNG, HEIC) et vidéos (MP4, MOV) sont acceptées." }` · `{ "code": "FILE_TOO_LARGE", "detail": "La vidéo ne doit pas dépasser 100 Mo." }`
+
+**403 :** `{ "code": "EMAIL_NOT_VERIFIED", … }` (règle commune ci-dessus ; un compte non vérifié ne peut pas envoyer de fichier sur R2)
 
 #### Signaler — `POST /api/posts/{id}/report/` et `POST /api/comments/{id}/report/` (modifiées en V1)
 

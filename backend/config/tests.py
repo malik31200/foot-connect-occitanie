@@ -4,7 +4,10 @@ from django.test import SimpleTestCase
 from rest_framework.test import APIClient, APITestCase
 
 from config.exceptions import first_message
-from config.test_helpers import client_for, make_user
+from config.test_helpers import client_for, make_user, make_team, make_match
+from posts.models import Post
+from interactions.models import Comment
+from messaging.models import Conversation, Message
 
 
 class ErrorFormatTests(APITestCase):
@@ -62,3 +65,43 @@ class FirstMessageTests(SimpleTestCase):
 
     def test_handles_empty_errors(self):
         self.assertEqual(first_message({}), '')
+
+
+class EmailNotVerifiedTests(APITestCase):
+    """Carte #77 : publier, commenter, écrire et envoyer un média réservés aux comptes vérifiés."""
+
+    def setUp(self):
+        self.sophie = make_user('sophie', email_verified=False)
+        self.api = client_for(self.sophie)
+        lucas = make_user('lucas', email_verified=True)
+        match = make_match(make_team('Toulouse FC'), make_team('Blagnac FC'))
+        self.post = Post.objects.create(author=lucas, match=match)
+        self.conversation = Conversation.objects.create(user1=self.sophie, user2=lucas)
+
+    def assert_email_not_verified(self, response):
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['code'], 'EMAIL_NOT_VERIFIED')
+
+    def test_cannot_publish(self):
+        photo = {'media_type': 'photo', 'media_url': 'https://pub-test.r2.dev/uploads/1.jpg'}
+        response = self.api.post('/api/posts/', {'match_id': self.post.match_id, 'medias': [photo]}, format='json')
+        self.assert_email_not_verified(response)
+        self.assertEqual(Post.objects.count(), 1)
+
+    def test_cannot_comment(self):
+        response = self.api.post(f'/api/posts/{self.post.id}/comments/', {'content': 'Bravo !'}, format='json')
+        self.assert_email_not_verified(response)
+        self.assertFalse(Comment.objects.exists())
+
+    def test_cannot_write_a_message(self):
+        response = self.api.post(f'/api/conversations/{self.conversation.id}/messages/', {'content': 'Salut'}, format='json')
+        self.assert_email_not_verified(response)
+        self.assertFalse(Message.objects.exists())
+
+    def test_cannot_get_an_upload_url(self):
+        response = self.api.post('/api/media/presign/', {'file_name': 'photo.jpg', 'content_type': 'image/jpeg'}, format='json')
+        self.assert_email_not_verified(response)
+
+    def test_reading_and_liking_stay_allowed(self):
+        self.assertEqual(self.api.get('/api/feed/').status_code, 200)
+        self.assertEqual(self.api.post(f'/api/posts/{self.post.id}/like/').status_code, 200)
