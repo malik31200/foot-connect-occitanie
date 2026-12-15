@@ -6,10 +6,10 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
-import client, { getErrorMessage } from '../api/client'
+import client, { getErrorMessage, isEmailNotVerified } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
-export default function ConversationScreen({ route }) {
+export default function ConversationScreen({ route, navigation }) {
     const { conversationId, username } = route.params
     const { token } = useAuth()
     const [messages, setMessages] = useState([])
@@ -40,6 +40,11 @@ export default function ConversationScreen({ route }) {
 
     async function sendMessage() {
         const content = text.trim()
+        if (isEmailNotVerified(e)) {
+            setText(content)
+            navigation.navigate('VerifyEmail')
+            return
+        }
         if (!content) return
         setText('')
         try {

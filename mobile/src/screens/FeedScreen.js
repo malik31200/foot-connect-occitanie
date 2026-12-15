@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { VideoView, useVideoPlayer } from 'expo-video'
 import Slider from '@react-native-community/slider'
 import OccitanCross from '../components/OccitanCross'
-import client from '../api/client'
+import client, { isEmailNotVerified } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
@@ -391,7 +391,13 @@ export default function FeedScreen({ navigation }) {
             setPosts(prev => prev.map(p =>
                 p.id === commentPostId ? { ...p, comments_count: (p.comments_count ?? 0) + 1 } : p
             ))
-        } catch {}
+        } catch (e) {
+            if (isEmailNotVerified(e)) {
+                setCommentText(content)
+                closeComments()
+                navigation.navigate('VerifyEmail')
+            }
+        }
     }
 
     async function deleteComment(commentId) {
