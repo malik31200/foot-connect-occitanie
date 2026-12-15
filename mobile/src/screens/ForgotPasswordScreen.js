@@ -16,6 +16,7 @@ export default function ForgotPasswordScreen({ navigation }) {
     const [newPassword, setNewPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [loading, setLoading] = useState(false)
+    const [resending, setResending] = useState(false)
 
     async function handleSendCode() {
         if (!email.trim()) {
@@ -30,6 +31,20 @@ export default function ForgotPasswordScreen({ navigation }) {
             Alert.alert('Erreur', 'Erreur réseau. Réessaie.')
         } finally {
             setLoading(false)
+        }
+    }
+
+    // Redemander un code sans repasser par l'étape 1 : forgot-password remplace l'ancien code (#39, #75)
+    async function handleResendCode() {
+        setResending(true)
+        try {
+            const res = await client.post('/auth/forgot-password/', { email: email.trim().toLowerCase() })
+            setCode('')
+            Alert.alert('Code envoyé', res.data.detail)
+        } catch (e) {
+            Alert.alert('Erreur', getErrorMessage(e, 'Erreur réseau. Réessaie.'))
+        } finally {
+            setResending(false)
         }
     }
 
@@ -171,6 +186,12 @@ export default function ForgotPasswordScreen({ navigation }) {
                                     </TouchableOpacity>
                                 </LinearGradient>
 
+                                <TouchableOpacity onPress={handleResendCode} disabled={resending}>
+                                    <Text style={styles.linkStrong}>
+                                        {resending ? 'Envoi en cours…' : 'Renvoyer le code'}
+                                    </Text>
+                                </TouchableOpacity>
+
                                 <TouchableOpacity onPress={() => setStep(1)}>
                                     <Text style={styles.link}>← Changer d'email</Text>
                                 </TouchableOpacity>
@@ -301,5 +322,12 @@ const styles = StyleSheet.create({
         color: '#5C564F',
         fontSize: 14,
         marginTop: 4,
+    },
+    linkStrong: {
+        fontFamily: 'PlusJakartaSans_700Bold',
+        textAlign: 'center',
+        color: '#E4002B',
+        fontSize: 14,
+        marginBottom: 12,
     },
 })

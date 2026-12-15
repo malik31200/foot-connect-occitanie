@@ -55,8 +55,13 @@ export function AuthProvider({ children }) {
         await SecureStore.deleteItemAsync(REFRESH_KEY)
     }
 
+    // Appelé après une vérification réussie : le profil en mémoire passe à « vérifié »
+    function markEmailVerified() {
+        setUser(current => current ? { ...current, email_verified: true } : current)
+    }
+
     return (
-        <AuthContext.Provider value={{ token, user, login, logout, loading }}>
+        <AuthContext.Provider value={{ token, user, login, logout, loading, markEmailVerified }}>
             {children}
         </AuthContext.Provider>
     )

@@ -12,7 +12,7 @@ import { VideoView, useVideoPlayer } from 'expo-video'
 import Slider from '@react-native-community/slider'
 import OccitanCross from '../components/OccitanCross'
 import { useAuth } from '../context/AuthContext'
-import client from '../api/client'
+import client, { isEmailNotVerified } from '../api/client'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -339,7 +339,13 @@ function CommentsModal({ visible, postId, onClose, token, currentUsername, curre
                 setComments(prev => [...prev, res.data])
                 onCommentCountChange?.(postId, 1)
             }
-        } catch {}
+        } catch (e) {
+            if (isEmailNotVerified(e)) {
+                setCommentText(content)
+                onClose()
+                navigation.navigate('VerifyEmail')
+            }
+        }
     }
 
     async function deleteComment(commentId) {

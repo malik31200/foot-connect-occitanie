@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useAuth } from '../context/AuthContext'
-import client, { getErrorMessage } from '../api/client'
+import client, { getErrorMessage, isEmailNotVerified } from '../api/client'
 
 const SPORT_ROLES = [
     { value: 'joueur', label: 'Joueur', icon: 'football-outline' },
@@ -62,6 +62,10 @@ export default function EditProfileScreen({ navigation }) {
             const url = await uploadToR2(asset.uri)
             setAvatarUrl(url)
         } catch (e) {
+            if (isEmailNotVerified(e)) {
+                navigation.navigate('VerifyEmail')
+                return
+            }
             Alert.alert('Erreur', 'Impossible d\'uploader la photo.')
         } finally {
             setUploading(false)

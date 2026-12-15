@@ -7,7 +7,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient'
 import { Ionicons } from '@expo/vector-icons'
 import * as ImagePicker from 'expo-image-picker'
-import client from '../api/client'
+import client, { isEmailNotVerified } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
 const SEASON = '2026/2027'
@@ -20,7 +20,7 @@ function Chip({ label, selected, onPress }) {
     )
 }
 
-export default function PublishScreen() {
+export default function PublishScreen({ navigation }) {
     const { token } = useAuth()
     const [assets, setAssets] = useState([])
     const [caption, setCaption] = useState('')
@@ -190,6 +190,10 @@ export default function PublishScreen() {
             setCaption('')
             setSelectedMatch(null)
         } catch (e) {
+            if (isEmailNotVerified(e)) {
+                navigation.navigate('VerifyEmail')
+                return
+            }
             const isNetworkError = e.message === 'Network request failed'
             const detail = isNetworkError
                 ? 'Envoi impossible : fichier trop volumineux ou connexion instable. Réessaie avec un fichier plus léger ou une meilleure connexion.'

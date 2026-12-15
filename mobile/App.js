@@ -18,6 +18,7 @@ import PostDetailScreen from './src/screens/PostDetailScreen'
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen'
 import FollowListScreen from './src/screens/FollowListScreen'
 import SearchScreen from './src/screens/SearchScreen'
+import VerifyEmailScreen from './src/screens/VerifyEmailScreen'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 
 import { useFonts } from 'expo-font'
@@ -117,12 +118,15 @@ function TabNavigator() {
 }
 
 function MainNavigator() {
+  const { user } = useAuth()
+  // Compte non vérifié (juste après l'inscription, ou à l'ouverture de l'appli) : l'écran de vérification s'affiche en premier
+  const firstScreen = user?.email_verified === false ? 'VerifyEmail' : 'Tabs'
   return (
-    <Stack.Navigator screenOptions={{ headerShown: true }}>
+    <Stack.Navigator initialRouteName={firstScreen} screenOptions={{ headerShown: true }}>
       <Stack.Screen
-      name="Tabs"
-      component={TabNavigator}
-      options={{ headerShown: false }}
+        name="Tabs"
+        component={TabNavigator}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="Conversation"
@@ -164,6 +168,11 @@ function MainNavigator() {
       <Stack.Screen
         name="Search"
         component={SearchScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="VerifyEmail"
+        component={VerifyEmailScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

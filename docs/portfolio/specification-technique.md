@@ -979,7 +979,7 @@ Le contrat de ces routes est fixé avant le code, et les tests automatiques sont
 
 #### Inscription — `POST /api/auth/register/` (modifiée en V1)
 
-**Accès :** public. **Corps :** `username`, `email`, `password` (12 caractères minimum, 3 types de caractères, pas trop courant), `sport_role` (enregistré, bug B14 corrigé), `accepted_terms` (doit valoir `true`, date enregistrée dans `terms_accepted_at`), `age_confirmed` (doit valoir `true` : 15 ans ou plus, ou accord parental). Le compte est créé avec `email_verified = false` et un code est envoyé par email. Cet envoi est commandé par l'interrupteur `EMAIL_VERIFICATION_ENABLED` (fichier `.env`, éteint par défaut) : tant que l'appli n'a pas l'écran de saisie du code (#76), il reste éteint en production, le compte est vérifié d'office et aucun email n'est envoyé.
+**Accès :** public. **Corps :** `username`, `email`, `password` (12 caractères minimum, 3 types de caractères, pas trop courant), `sport_role` (enregistré, bug B14 corrigé), `accepted_terms` (doit valoir `true`, date enregistrée dans `terms_accepted_at`), `age_confirmed` (doit valoir `true` : 15 ans ou plus, ou accord parental). Le compte est créé avec `email_verified = false` et un code est envoyé par email. Cet envoi est commandé par l'interrupteur `EMAIL_VERIFICATION_ENABLED` (fichier `.env`, éteint par défaut) : il reste éteint en production jusqu'à la publication sur les stores de la version de l'appli qui contient l'écran de saisie du code (#76) : d'ici là, le compte est vérifié d'office et aucun email n'est envoyé.
 
 **201 Created**
 
