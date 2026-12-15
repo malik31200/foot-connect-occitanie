@@ -305,7 +305,8 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Mesure | Mise en œuvre | Statut |
 | --- | --- | --- |
 | Authentification | JWT : jeton d'accès de 8 h gardé en mémoire, jeton de rafraîchissement de 7 jours stocké de façon chiffrée sur le téléphone (SecureStore d'Expo, qui s'appuie sur le trousseau iOS et le Keystore Android) | En place |
-| Durée de session | Aujourd'hui l'utilisateur doit se reconnecter 7 jours après sa dernière connexion avec mot de passe, même s'il utilise l'appli chaque jour. En V1 : rotation du jeton de rafraîchissement (`ROTATE_REFRESH_TOKENS` de SimpleJWT, ancien jeton mis sur liste noire) et enregistrement du nouveau jeton par l'appli : la session n'expire qu'après 7 jours sans utilisation. | V1 |
+| Durée de session | Rotation du jeton de rafraîchissement (`ROTATE_REFRESH_TOKENS` de SimpleJWT, ancien jeton mis sur liste noire par l'application `token_blacklist`) et enregistrement du nouveau jeton par l'appli : la session n'expire qu'après 7 jours sans utilisation, au lieu de 7 jours après la dernière connexion avec mot de passe. La rotation est commandée par l'interrupteur `JWT_ROTATE_REFRESH_TOKENS` (fichier `.env`, éteint par défaut) : il reste éteint en production jusqu'à la publication sur les stores de la version de l'appli qui enregistre le nouveau jeton (#53), car les versions précédentes garderaient l'ancien jeton, refusé après la première rotation. La durée du jeton d'accès se règle avec `JWT_ACCESS_TOKEN_MINUTES` (480 minutes par défaut, soit 8 h ; réduite à 1 minute pour les tests manuels). | V1 (codé, interrupteur éteint) |
+| Déconnexion | `POST /auth/logout/` met le jeton de rafraîchissement sur liste noire : copié, il ne permet plus d'obtenir de jeton d'accès. L'appli envoie la requête sans attendre la réponse et vide le stockage du téléphone : la déconnexion marche aussi hors ligne | V1 |
 | Autorisation | Dans l'appli, tous les écrans exigent d'être connecté. Côté API, toutes les routes exigent un jeton, sauf l'inscription, la connexion, le renouvellement du jeton (`/auth/refresh/`), le mot de passe oublié et sa réinitialisation, et la lecture des matchs, classements et posts (données publiques). Les routes d'administration vérifient le rôle `admin` (réponse 403 sinon). Un utilisateur ne peut supprimer que ses propres posts et commentaires. En V1, la lecture des posts exigera aussi un jeton : ils peuvent montrer des mineurs, et l'API ne doit pas les servir à quelqu'un qui n'a pas de compte (bug B13). | En place / V1 |
 | Autorisation (correctifs) | Modification d'un commentaire réservée à son auteur ; email retiré du profil public (bugs B03 et B04, section 7.11) | Corrigé, testé |
 | Envoi de fichiers | Le téléphone envoie les médias directement sur Cloudflare R2 grâce à une URL signée valable 1 heure, générée par l'API. Les clés R2 ne quittent jamais le serveur | En place |
@@ -352,7 +353,9 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 
 - L'API renvoie des erreurs au format JSON avec un code HTTP adapté : 400 (données invalides), 401 (non connecté), 403 (accès interdit), 404 (introuvable), 409 (conflit, par exemple email déjà vérifié, V1), 429 (trop de tentatives, V1), 500 (erreur serveur).
 - L'appli affiche des messages en français (par exemple « Envoi impossible : fichier trop volumineux ou connexion instable »). Aujourd'hui, certaines erreurs de validation de l'inscription s'affichent encore en anglais, telles que Django les renvoie ; en V1, toutes les erreurs suivront le format `{ "code", "detail" }` en français.
-- À l'ouverture de l'appli, le jeton d'accès est renouvelé automatiquement avec le jeton de rafraîchissement ; si celui-ci a expiré, l'utilisateur est renvoyé vers la connexion (en place). Le même renouvellement se fera aussi en cours d'utilisation, dès qu'une requête reçoit une erreur 401 (V1).
+- À l'ouverture de l'appli, le jeton d'accès est renouvelé automatiquement avec le jeton de rafraîchissement ; si celui-ci a expiré, l'utilisateur est renvoyé vers la connexion (en place). Le même renouvellement a lieu en cours d'utilisation, dès qu'une requête reçoit une erreur 401 : la requête est rejouée une seule fois avec le nouveau jeton, et plusieurs requêtes en échec au même moment partagent un seul renouvellement. Il a lieu aussi quand l'appli revient au premier plan. Une simple coupure réseau ne déconnecte pas l'utilisateur : seul un refus du jeton de rafraîchissement (401) le renvoie vers la connexion (V1, #53).
+- Les erreurs 401 liées au jeton sont en français : `{ "code": "NOT_AUTHENTICATED", "detail": "Session expirée ou invalide. Reconnecte-toi." }`, ou « En-tête d'authentification mal formé. » si l'en-tête `Authorization` est mal écrit (V1, #53).
+- Un like qui échoue (réseau, jeton) remet le cœur et le compteur dans leur état précédent et affiche un message, au lieu de laisser croire que le like est enregistré (V1, #53).
 - Un échec de l'envoi d'email (Resend) ou des statistiques ne bloque jamais l'action de l'utilisateur.
 
 ### 2.8 Maintenabilité
@@ -657,6 +660,7 @@ Cette section permet à un autre développeur d'utiliser l'API sans lire le code
 | POST | `/auth/register/` | Créer un compte | Public |
 | POST | `/auth/login/` | Se connecter, obtenir les jetons | Public |
 | POST | `/auth/refresh/` | Obtenir un nouveau jeton d'accès | Public (jeton de rafraîchissement) |
+| POST | `/auth/logout/` | Se déconnecter : jeton de rafraîchissement mis sur liste noire | Public (jeton de rafraîchissement) |
 | GET | `/auth/me/` | Lire son profil | Connecté |
 | PATCH | `/auth/me/` | Modifier son nom, rôle sportif, avatar, club | Connecté |
 | DELETE | `/auth/me/` | Supprimer son compte et toutes ses données | Connecté |
@@ -776,7 +780,15 @@ ou 5 échecs consécutifs pour cet email depuis cette adresse IP (15 minutes) :
 
 #### Renouveler le jeton — `POST /api/auth/refresh/`
 
-**Corps :** `{ "refresh": "eyJhbGciOi…" }`. **200 OK :** `{ "access": "eyJhbGciOi…" }`. **401** si le jeton de rafraîchissement est expiré.
+**Corps :** `{ "refresh": "eyJhbGciOi…" }`. **200 OK :** `{ "access": "eyJhbGciOi…" }`. Avec la rotation (interrupteur `JWT_ROTATE_REFRESH_TOKENS` allumé, V1) : `{ "access": "eyJhbGciOi…", "refresh": "eyJhbGciOi…" }`, le nouveau jeton de rafraîchissement remplace l'ancien, qui est mis sur liste noire. **401** si le jeton de rafraîchissement est expiré, invalide ou sur liste noire :
+
+```json
+{ "code": "NOT_AUTHENTICATED", "detail": "Session expirée ou invalide. Reconnecte-toi." }
+```
+
+#### Se déconnecter — `POST /api/auth/logout/`
+
+**Corps :** `{ "refresh": "eyJhbGciOi…" }`. **200 OK :** `{}`, le jeton est mis sur liste noire. **401** si le jeton est déjà invalide (même message que ci-dessus). **400** `VALIDATION_ERROR` si le champ `refresh` manque.
 
 #### Mon profil — `GET`, `PATCH`, `DELETE /api/auth/me/`
 

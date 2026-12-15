@@ -4,6 +4,8 @@ from unittest import mock
 from django.core.cache import cache
 from django.urls import reverse
 from django.test import override_settings
+from rest_framework_simplejwt import serializers as jwt_serializers
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.test import APITestCase, APIClient
 from rest_framework import status
 from .models import User, PasswordResetToken, EmailVerificationCode
@@ -595,4 +597,78 @@ class ResendVerificationTests(APITestCase):
         _, send = self.resend()
         new_code = send.call_args.args[1]
         self.assertEqual(self.verify(new_code).status_code, 200)
-    
+
+
+# Réglages SimpleJWT avec la rotation allumée (interrupteur JWT_ROTATE_REFRESH_TOKENS)
+def rotation_on():
+    """Allume la rotation pendant un test (interrupteur JWT_ROTATE_REFRESH_TOKENS).
+    override_settings ne suffit pas : SimpleJWT garde les réglages lus à son premier chargement."""
+    return mock.patch.object(jwt_serializers.api_settings, 'ROTATE_REFRESH_TOKENS', True)
+
+
+class TokenRotationTests(APITestCase):
+    """Carte #53 : rotation du jeton de rafraîchissement, derrière un interrupteur."""
+
+    def setUp(self):
+        from config.test_helpers import make_user
+        self.user = make_user('sophie')
+        self.refresh = str(RefreshToken.for_user(self.user))
+
+    def renew(self, refresh):
+        return self.client.post('/api/auth/refresh/', {'refresh': refresh}, format='json')
+
+    def test_without_rotation_the_same_refresh_keeps_working(self):
+        # Interrupteur éteint (comportement attendu par l'appli 1.0.8 des stores)
+        first = self.renew(self.refresh)
+        second = self.renew(self.refresh)
+        self.assertEqual(first.status_code, 200)
+        self.assertNotIn('refresh', first.data)
+        self.assertEqual(second.status_code, 200)
+
+    @rotation_on()
+    def test_with_rotation_a_new_refresh_is_returned(self):
+        response = self.renew(self.refresh)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('access', response.data)
+        self.assertNotEqual(response.data['refresh'], self.refresh)
+
+    @rotation_on()
+    def test_with_rotation_the_old_refresh_is_blacklisted(self):
+        self.renew(self.refresh)
+        response = self.renew(self.refresh)
+        self.assertEqual(response.status_code, 401)
+
+    @rotation_on()
+    def test_with_rotation_the_new_refresh_works(self):
+        new_refresh = self.renew(self.refresh).data['refresh']
+        response = self.renew(new_refresh)
+        self.assertEqual(response.status_code, 200)
+
+
+
+class LogoutTests(APITestCase):
+    """Carte #53 : la déconnexion met le jeton de rafraîchissement sur liste noire."""
+
+    def setUp(self):
+        from config.test_helpers import make_user
+        self.user = make_user('sophie')
+        self.refresh = str(RefreshToken.for_user(self.user))
+
+    def logout(self, body):
+        return self.client.post('/api/auth/logout/', body, format='json')
+
+    def test_logout_blacklists_the_refresh(self):
+        response = self.logout({'refresh': self.refresh})
+        self.assertEqual(response.status_code, 200)
+        # Après la déconnexion, la carte ne permet plus d'obtenir un ticket
+        renew = self.client.post('/api/auth/refresh/', {'refresh': self.refresh}, format='json')
+        self.assertEqual(renew.status_code, 401)
+
+    def test_logout_with_an_invalid_token_is_rejected(self):
+        response = self.logout({'refresh': 'pas-un-jeton'})
+        self.assertEqual(response.status_code, 401)
+
+    def test_logout_without_token_is_rejected(self):
+        response = self.logout({})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')

@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { VideoView, useVideoPlayer } from 'expo-video'
 import Slider from '@react-native-community/slider'
 import OccitanCross from '../components/OccitanCross'
-import client, { isEmailNotVerified } from '../api/client'
+import client, { isEmailNotVerified, getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
@@ -126,12 +126,19 @@ function PostCard({ post, onLike, onComment, onDelete, onReport, currentUserId, 
     const [liked, setLiked] = useState(post.is_liked ?? false)
     const [likesCount, setLikesCount] = useState(post.likes_count)
 
-    function handleLikePress() {
+    async function handleLikePress() {
         // Mise à jour optimiste : on change l'affichage avant la réponse API
         const wasLiked = liked
         setLiked(!wasLiked)
         setLikesCount(prev => wasLiked ? prev - 1 : prev + 1)
-        onLike(post.id)
+        try {
+            await onLike(post.id)
+        } catch (e) {
+            // Carte #53 : le like n'a pas été enregistré → on remet le cœur et le compteur comme avant
+            setLiked(wasLiked)
+            setLikesCount(prev => wasLiked ? prev + 1 : prev - 1)
+            Alert.alert('Erreur', getErrorMessage(e, "Le like n'a pas pu être enregistré."))
+        }
     }
 
     return (
@@ -446,7 +453,9 @@ export default function FeedScreen({ navigation }) {
                 }
                 return c
             }))
-        } catch {}
+        } catch (e) {
+            Alert.alert('Erreur', getErrorMessage(e, "Le like n'a pas pu être enregistré."))
+        }
     }
 
     function handleReportComment(commentId) {
@@ -477,10 +486,9 @@ export default function FeedScreen({ navigation }) {
         )
     }
 
+    // L'erreur remonte à PostCard, qui remet le cœur comme avant (carte #53)
     async function handleLike(postId) {
-        try {
-            await client.post(`/posts/${postId}/like/`, {}, { headers })
-        } catch {}
+        await client.post(`/posts/${postId}/like/`, {}, { headers })
     }
 
     async function handleReportPost(postId, reason) {

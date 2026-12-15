@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'interactions',
     'messaging',
     'scraper',
+    'rest_framework_simplejwt.token_blacklist',
 ]
 
 MIDDLEWARE = [
@@ -193,9 +194,15 @@ REST_FRAMEWORK = {
 # JWT
 from datetime import timedelta
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),
+    # Durée du ticket : 8 h (480 min) par défaut ; réglable dans le .env pour tester le renouvellement (#53)
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=config('JWT_ACCESS_TOKEN_MINUTES', default=480, cast=int)),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'AUTH_HEADER_TYPES': ('Bearer',),
+    # Carte #53 : rotation du jeton de rafraîchissement, derrière un interrupteur (.env, éteint par défaut).
+    # À allumer seulement quand la version de l'appli qui enregistre le nouveau jeton est sur les stores.
+    'ROTATE_REFRESH_TOKENS': config('JWT_ROTATE_REFRESH_TOKENS', default=False, cast=bool),
+    # L'ancien jeton part sur la liste noire à chaque rotation
+    'BLACKLIST_AFTER_ROTATION': True,
 }
 
 # Celery Beat -- automatic scheduling of FFF scraper
