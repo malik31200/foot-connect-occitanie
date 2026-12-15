@@ -12,7 +12,7 @@ import { VideoView, useVideoPlayer } from 'expo-video'
 import Slider from '@react-native-community/slider'
 import OccitanCross from '../components/OccitanCross'
 import { useAuth } from '../context/AuthContext'
-import client, { isEmailNotVerified } from '../api/client'
+import client, { isEmailNotVerified, getErrorMessage } from '../api/client'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -118,11 +118,19 @@ function PostCard({ post, onLike, onOpenComments, onDelete, onReport, currentUse
     const insets = useSafeAreaInsets()
     const cardH = itemHeight || SCREEN_HEIGHT
 
-    function handleLikePress() {
+    async function handleLikePress() {
+        // Mise à jour optimiste : on change l'affichage avant la réponse API
         const wasLiked = liked
         setLiked(!wasLiked)
-        setLikesCount(c => wasLiked ? c - 1 : c + 1)
-        onLike(post.id)
+        setLikesCount(prev => wasLiked ? prev - 1 : prev + 1)
+        try {
+            await onLike(post.id)
+        } catch (e) {
+            // Carte #53 : le like n'a pas été enregistré → on remet le cœur et le compteur comme avant
+            setLiked(wasLiked)
+            setLikesCount(prev => wasLiked ? prev + 1 : prev - 1)
+            Alert.alert('Erreur', getErrorMessage(e, "Le like n'a pas pu être enregistré."))
+        }
     }
 
     return (
@@ -391,7 +399,9 @@ function CommentsModal({ visible, postId, onClose, token, currentUsername, curre
                 }
                 return c
             }))
-        } catch {}
+        } catch (e) {
+            Alert.alert('Erreur', getErrorMessage(e, "Le like n'a pas pu être enregistré."))
+        }
     }
 
     function handleReportComment(commentId) {
@@ -556,10 +566,10 @@ export default function PostDetailScreen({ route, navigation }) {
         }
     }, [])
 
+    // L'erreur remonte à PostCard, qui remet le cœur comme avant (carte #53)
     async function handleLike(postId) {
-        try {
-            await client.post(`/posts/${postId}/like/`, {}, { headers })
-        } catch {}
+        await client.post(`/posts/${postId}/like/`, {}, { headers })
+
     }
 
     async function handleDelete(postId) {

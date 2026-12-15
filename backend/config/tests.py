@@ -105,3 +105,25 @@ class EmailNotVerifiedTests(APITestCase):
     def test_reading_and_liking_stay_allowed(self):
         self.assertEqual(self.api.get('/api/feed/').status_code, 200)
         self.assertEqual(self.api.post(f'/api/posts/{self.post.id}/like/').status_code, 200)
+
+
+class JwtMessagesTests(APITestCase):
+    """Carte #53 : les erreurs de jeton (SimpleJWT) sont en français, au format de l'API."""
+
+    def assert_french_401(self, response, detail):
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.data, {'code': 'NOT_AUTHENTICATED', 'detail': detail})
+
+    def test_malformed_header(self):
+        # « Bearer » sans jeton : le cas vu en production le 09/12/2026
+        response = self.client.get('/api/auth/me/', HTTP_AUTHORIZATION='Bearer')
+        self.assert_french_401(response, "En-tête d'authentification mal formé.")
+
+    def test_invalid_access_token(self):
+        response = self.client.get('/api/auth/me/', HTTP_AUTHORIZATION='Bearer pas-un-jeton')
+        self.assert_french_401(response, 'Session expirée ou invalide. Reconnecte-toi.')
+
+    def test_invalid_refresh_token(self):
+        response = self.client.post('/api/auth/refresh/', {'refresh': 'pas-un-jeton'}, format='json')
+        self.assert_french_401(response, 'Session expirée ou invalide. Reconnecte-toi.')
+    
