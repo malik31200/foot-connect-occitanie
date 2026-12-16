@@ -188,6 +188,7 @@ REST_FRAMEWORK = {
         'forgot_password': '5/min',
         'reset_password': '5/min',
         'resend_verification': '1/min',
+        'change_password': '5/min',
     },
 }
 

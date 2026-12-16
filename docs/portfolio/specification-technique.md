@@ -101,7 +101,7 @@ Ce MVP est **atteint pour l'usage réel** : les fonctionnalités « Must Have »
 | Connexion | Email + mot de passe | Livré |
 | Déconnexion | Bouton « Se déconnecter » dans le profil, suppression des jetons sur le téléphone | Livré |
 | Vérification du compte par email ou SMS | Code à 6 chiffres envoyé par email à l'inscription, compte limité tant qu'il n'est pas vérifié | V1 |
-| Changement du mot de passe | Réinitialisation par code email (livré) ; changement depuis le profil avec l'ancien mot de passe (V1) | Partiel → V1 |
+| Changement du mot de passe | Réinitialisation par code email (livré) ; changement depuis le profil avec l'ancien mot de passe, qui déconnecte les autres appareils (V1, #27 : API déployée, écran dans la prochaine version de l'appli sur les stores) | Livré (V1) |
 | Authentification sécurisée | JWT (bibliothèque SimpleJWT) : jeton d'accès de 8 h + jeton de rafraîchissement de 7 jours, mots de passe hachés par Django | Livré |
 | CRUD liés au contexte | CRUD complets : compte utilisateur (inscription, consultation, modification et suppression du profil), clubs, équipes et matchs dans le back-office. CRUD partiels : posts et commentaires (créer, lire, supprimer). | Livré |
 | Au moins 1 API ou service externe | - Resend (envoi d'emails). - Cloudflare R2 (stockage des photos et vidéos via l'API compatible S3). - Expo Push (notifications, V1). | Livré |
@@ -307,6 +307,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Authentification | JWT : jeton d'accès de 8 h gardé en mémoire, jeton de rafraîchissement de 7 jours stocké de façon chiffrée sur le téléphone (SecureStore d'Expo, qui s'appuie sur le trousseau iOS et le Keystore Android) | En place |
 | Durée de session | Rotation du jeton de rafraîchissement (`ROTATE_REFRESH_TOKENS` de SimpleJWT, ancien jeton mis sur liste noire par l'application `token_blacklist`) et enregistrement du nouveau jeton par l'appli : la session n'expire qu'après 7 jours sans utilisation, au lieu de 7 jours après la dernière connexion avec mot de passe. La rotation est commandée par l'interrupteur `JWT_ROTATE_REFRESH_TOKENS` (fichier `.env`, éteint par défaut) : il reste éteint en production jusqu'à la publication sur les stores de la version de l'appli qui enregistre le nouveau jeton (#53), car les versions précédentes garderaient l'ancien jeton, refusé après la première rotation. La durée du jeton d'accès se règle avec `JWT_ACCESS_TOKEN_MINUTES` (480 minutes par défaut, soit 8 h ; réduite à 1 minute pour les tests manuels). | V1 (codé, interrupteur éteint) |
 | Déconnexion | `POST /auth/logout/` met le jeton de rafraîchissement sur liste noire : copié, il ne permet plus d'obtenir de jeton d'accès. L'appli envoie la requête sans attendre la réponse et vide le stockage du téléphone : la déconnexion marche aussi hors ligne | V1 |
+| Changement de mot de passe | L'ancien mot de passe est exigé, même connecté : quelqu'un qui prend un téléphone déverrouillé ne peut pas s'approprier le compte. Tous les jetons de rafraîchissement du compte sont mis sur liste noire, dans la même transaction que le changement, et l'appli enregistre les nouveaux jetons renvoyés : ce téléphone reste connecté, les autres appareils sont déconnectés. Limite assumée : un jeton d'accès déjà émis reste valable jusqu'à son expiration (8 h aujourd'hui, 15 min prévues avec #61) ; l'option `CHECK_REVOKE_TOKEN` de SimpleJWT, qui le couperait tout de suite, invaliderait toutes les sessions existantes le jour de son activation. La réinitialisation par « Mot de passe oublié » ne déconnecte pas encore les autres appareils (#96, Backlog) | V1 (#27) |
 | Autorisation | Dans l'appli, tous les écrans exigent d'être connecté. Côté API, toutes les routes exigent un jeton, sauf l'inscription, la connexion, le renouvellement du jeton (`/auth/refresh/`), le mot de passe oublié et sa réinitialisation, et la lecture des matchs, classements et posts (données publiques). Les routes d'administration vérifient le rôle `admin` (réponse 403 sinon). Un utilisateur ne peut supprimer que ses propres posts et commentaires. En V1, la lecture des posts exigera aussi un jeton : ils peuvent montrer des mineurs, et l'API ne doit pas les servir à quelqu'un qui n'a pas de compte (bug B13). | En place / V1 |
 | Autorisation (correctifs) | Modification d'un commentaire réservée à son auteur ; email retiré du profil public (bugs B03 et B04, section 7.11) | Corrigé, testé |
 | Envoi de fichiers | Le téléphone envoie les médias directement sur Cloudflare R2 grâce à une URL signée valable 1 heure, générée par l'API. Les clés R2 ne quittent jamais le serveur | En place |
@@ -1033,13 +1034,13 @@ Le contrat de ces routes est fixé avant le code, et les tests automatiques sont
 { "old_password": "Football2026!", "new_password": "NouveauMotDePasse2027!" }
 ```
 
-**200 OK** — les anciens jetons de rafraîchissement sont invalidés et de nouveaux jetons sont renvoyés, pour déconnecter les autres appareils :
+**200 OK** — tous les jetons de rafraîchissement du compte sont mis sur liste noire (autres appareils déconnectés), puis de nouveaux jetons sont renvoyés : l'appli les enregistre et reste connectée. Les jetons d'accès déjà émis restent valables jusqu'à leur expiration (voir section 2.2).
 
 ```json
 { "detail": "Mot de passe modifié.", "access": "eyJhbGciOi…", "refresh": "eyJhbGciOi…" }
 ```
 
-**400 :** `{ "code": "WRONG_PASSWORD", "detail": "Ancien mot de passe incorrect." }` · `{ "code": "VALIDATION_ERROR", "detail": "Le nouveau mot de passe doit contenir au moins 12 caractères et 3 types de caractères." }` · **429** après 5 échecs en une minute.
+**400 :** `{ "code": "WRONG_PASSWORD", "detail": "Ancien mot de passe incorrect." }` (400 et non 401 : un 401 déclencherait le renouvellement automatique du jeton dans l'appli) · `{ "code": "VALIDATION_ERROR", "detail": "Ce mot de passe est trop court. Il doit contenir au minimum 12 caractères." }` (premier message des règles `AUTH_PASSWORD_VALIDATORS`) · `{ "code": "VALIDATION_ERROR", "detail": "Tous les champs sont requis." }` · **401** sans jeton · **429** `RATE_LIMITED` au-delà de 5 requêtes par minute (comptées par compte).
 
 #### Enregistrer un téléphone pour les notifications — `POST /api/devices/`
 

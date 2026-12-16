@@ -253,6 +253,10 @@ export default function ProfileScreen({ route, navigation }) {
                     {/* Actions propre profil */}
                     {isOwnProfile && (
                         <View style={styles.actionsCol}>
+                            <TouchableOpacity style={styles.logoutBtn} onPress={() => navigation.navigate('ChangePassword')}>
+                                <Ionicons name="key-outline" size={18} color="#E4002B" />
+                                <Text style={styles.logoutText}>Changer le mot de passe</Text>
+                            </TouchableOpacity>
                             <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
                                 <Ionicons name="log-out-outline" size={18} color="#E4002B" />
                                 <Text style={styles.logoutText}>Se déconnecter</Text>
