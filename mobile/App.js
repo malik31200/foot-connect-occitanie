@@ -19,6 +19,7 @@ import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen'
 import FollowListScreen from './src/screens/FollowListScreen'
 import SearchScreen from './src/screens/SearchScreen'
 import VerifyEmailScreen from './src/screens/VerifyEmailScreen'
+import ChangePasswordScreen from './src/screens/ChangePasswordScreen'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 
 import { useFonts } from 'expo-font'
@@ -173,6 +174,22 @@ function MainNavigator() {
       <Stack.Screen
         name="VerifyEmail"
         component={VerifyEmailScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="ChangePassword"
+        component={ChangePasswordScreen}
+        options={{
+          title: 'Mot de passe',
+          headerStyle: { backgroundColor: '#E4002B' },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontFamily: 'Anton_400Regular', fontSize: 20 },
+          headerBackTitleVisible: false,
+        }}
+      />
+      <Stack.Screen
+        name="ForgotPassword"
+        component={ForgotPasswordScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

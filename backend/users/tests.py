@@ -672,3 +672,79 @@ class LogoutTests(APITestCase):
         response = self.logout({})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+
+
+class ChangePasswordTests(APITestCase):
+    """Carte #27 : changer son mot de passe depuis le profil (ancien + nouveau)."""
+
+    NEW_PASSWORD = 'NouveauMotDePasse2027!'
+
+    def setUp(self):
+        from config.test_helpers import make_user, client_for, PASSWORD
+        cache.clear()
+        self.old_password = PASSWORD
+        self.user = make_user('lucas')
+        # Une session ouverte sur un autre téléphone : elle doit être coupée après le changement
+        self.other_refresh = str(RefreshToken.for_user(self.user))
+        self.client = client_for(self.user)
+
+    def change(self, old, new):
+        return self.client.post(
+            '/api/auth/change-password/',
+            {'old_password': old, 'new_password': new},
+            format='json',
+        )
+
+    def test_correct_old_password_changes_the_password(self):
+        response = self.change(self.old_password, self.NEW_PASSWORD)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['detail'], 'Mot de passe modifié.')
+        self.assertIn('access', response.data)
+        self.assertIn('refresh', response.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.NEW_PASSWORD))
+
+    def test_wrong_old_password_is_rejected(self):
+        response = self.change('PasLeBonMotDePasse1', self.NEW_PASSWORD)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'WRONG_PASSWORD')
+        self.assertEqual(response.data['detail'], 'Ancien mot de passe incorrect.')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.old_password))
+
+    def test_weak_new_password_is_rejected(self):
+        response = self.change(self.old_password, 'motdepasse')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.old_password))
+
+    def test_missing_fields_are_rejected(self):
+        response = self.client.post('/api/auth/change-password/', {}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+
+    def test_requires_to_be_logged_in(self):
+        anonymous = APIClient()
+        response = anonymous.post(
+            '/api/auth/change-password/',
+            {'old_password': self.old_password, 'new_password': self.NEW_PASSWORD},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_other_sessions_are_logged_out(self):
+        response = self.change(self.old_password, self.NEW_PASSWORD)
+        # L'ancienne session (autre téléphone) ne peut plus obtenir de ticket
+        old = self.client.post('/api/auth/refresh/', {'refresh': self.other_refresh}, format='json')
+        self.assertEqual(old.status_code, 401)
+        # Les jetons renvoyés, eux, fonctionnent : ce téléphone reste connecté
+        new = self.client.post('/api/auth/refresh/', {'refresh': response.data['refresh']}, format='json')
+        self.assertEqual(new.status_code, 200)
+
+    def test_sixth_attempt_returns_429(self):
+        for _ in range(5):
+            self.assertNotEqual(self.change('Faux1234567890', self.NEW_PASSWORD).status_code, 429)
+        response = self.change('Faux1234567890', self.NEW_PASSWORD)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data['code'], 'RATE_LIMITED')

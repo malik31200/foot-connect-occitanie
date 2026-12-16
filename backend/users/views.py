@@ -8,9 +8,11 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 from django.shortcuts import get_object_or_404
 from django.conf import settings
 from django.db.models import F
+from django.db import transaction
 from .models import User, PasswordResetToken, EmailVerificationCode
 from .serializers import RegisterSerializer, UserSerializer, UserProfileSerializer, UpdateProfileSerializer
 from interactions.models import Follow, Block
@@ -210,6 +212,45 @@ class ResetPasswordView(APIView):
         reset_failures(request, email)
 
         return Response({'detail': 'Mot de passe mis à jour avec succès.'})
+
+
+class ChangePasswordView(APIView):
+    """Carte #27 : changer son mot de passe depuis le profil (ancien + nouveau)."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'change_password'
+
+    def post(self, request):
+        old_password = request.data.get('old_password', '')
+        new_password = request.data.get('new_password', '')
+        user = request.user
+
+        if not old_password or not new_password:
+            raise ApiError('VALIDATION_ERROR', 'Tous les champs sont requis.')
+
+        if not user.check_password(old_password):
+            raise ApiError('WRONG_PASSWORD', 'Ancien mot de passe incorrect.')
+
+        # Mêmes règles qu'à l'inscription (AUTH_PASSWORD_VALIDATORS, carte #43)
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as e:
+            raise ValidationError({'new_password': e.messages})
+
+        with transaction.atomic():
+            user.set_password(new_password)
+            user.save()
+            # Toutes les sessions ouvertes (autres téléphones) sont coupées : leurs cartes vont sur liste noire
+            for token in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=token)
+
+        # De nouveaux jetons pour ce téléphone, créés APRÈS la liste noire : il reste connecté
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'detail': 'Mot de passe modifié.',
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+        })
 
 
 class VerifyEmailView(APIView):

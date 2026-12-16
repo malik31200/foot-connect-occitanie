@@ -8,10 +8,14 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { Ionicons } from '@expo/vector-icons'
 import OccitanCross from '../components/OccitanCross'
 import client, { getErrorMessage } from '../api/client'
+import { useAuth } from '../context/AuthContext'
 
 export default function ForgotPasswordScreen({ navigation }) {
+    // Carte #27 : l'écran s'ouvre aussi depuis « Changer le mot de passe », quand on est connecté
+    const { token, user } = useAuth()
+    const isLoggedIn = !!token
     const [step, setStep] = useState(1) // 1 = email, 2 = code + new password
-    const [email, setEmail] = useState('')
+    const [email, setEmail] = useState(user?.email || '')
     const [code, setCode] = useState('')
     const [newPassword, setNewPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
@@ -61,11 +65,16 @@ export default function ForgotPasswordScreen({ navigation }) {
                 code: code.trim(),
                 new_password: newPassword,
             })
-            Alert.alert(
-                'Succès !',
-                'Ton mot de passe a été mis à jour. Tu peux te connecter.',
-                [{ text: 'Se connecter', onPress: () => navigation.navigate('Login') }]
-            )
+            if (isLoggedIn) {
+                Alert.alert('Succès !', 'Ton mot de passe a été mis à jour.',
+                    [{ text: 'OK', onPress: () => navigation.goBack() }])
+            } else {
+                Alert.alert(
+                    'Succès !',
+                    'Ton mot de passe a été mis à jour. Tu peux te connecter.',
+                    [{ text: 'Se connecter', onPress: () => navigation.navigate('Login') }]
+                )
+            }
         } catch (e) {
             Alert.alert('Erreur', getErrorMessage(e, 'Code invalide ou expiré.'))
         } finally {
@@ -198,8 +207,11 @@ export default function ForgotPasswordScreen({ navigation }) {
                             </>
                         )}
 
-                        <TouchableOpacity onPress={() => navigation.navigate('Login')} style={{ marginTop: 16 }}>
-                            <Text style={styles.link}>Retour à la connexion</Text>
+                        <TouchableOpacity
+                            onPress={() => isLoggedIn ? navigation.goBack() : navigation.navigate('Login')}
+                            style={{ marginTop: 16 }}
+                        >
+                            <Text style={styles.link}>{isLoggedIn ? 'Retour' : 'Retour à la connexion'}</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
