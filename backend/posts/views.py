@@ -8,8 +8,7 @@ from .models import Post, PostMedia
 from .serializers import PostSerializer
 from interactions.models import Follow, Block
 from django.db.models import Q
-import boto3
-from botocore.config import Config
+from .media import check_content_type, check_file_size, check_uploaded_media, r2_client
 import uuid
 from django.conf import settings as django_settings
 
@@ -45,6 +44,10 @@ class PostViewSet(viewsets.ModelViewSet):
         medias_data  = request.data.get('medias', [])
         if not medias_data:
             raise ApiError('VALIDATION_ERROR', 'Au moins un média est requis.')
+
+        # Carte #42 : tous les médias sont vérifiés AVANT de créer le post (rien de créé à moitié)
+        for media in medias_data:
+            check_uploaded_media(media.get('media_url'), request.user)
         
         match_id = request.data.get('match_id')
         
@@ -74,38 +77,39 @@ class PostViewSet(viewsets.ModelViewSet):
     
 
 class MediaPresignView(APIView):
-    """Génère une URL pré-signée pour uploader un fichier directement vers Cloudflare R2."""
+    """Génère une URL pré-signée pour envoyer un fichier directement vers Cloudflare R2.
+    Carte #42 : le type, la taille et le dossier sont décidés par l'API, pas par le téléphone."""
     permission_classes = [IsAuthenticated]
+    EXPIRES_IN = 3600  # secondes : l'URL d'envoi est valable 1 heure
 
     def post(self, request):
         require_verified_email(request.user)
-        file_name = request.data.get('file_name', 'upload')
-        content_type = request.data.get('content_type', 'application/octet-stream')
+        content_type = request.data.get('content_type')
+        ext, kind = check_content_type(content_type)
+        file_size = check_file_size(request.data.get('file_size'), kind)
 
-        ext = file_name.rsplit('.', 1)[-1] if '.' in file_name else 'bin'
-        key = f"uploads/{uuid.uuid4()}.{ext}"
+        # Dossier du compte + nom aléatoire ; l'extension vient du type, jamais du nom envoyé
+        key = f"uploads/{request.user.id}/{uuid.uuid4()}.{ext}"
 
-        s3 = boto3.client(
-            's3',
-            endpoint_url=f'https://{django_settings.R2_ACCOUNT_ID}.r2.cloudflarestorage.com',
-            aws_access_key_id=django_settings.R2_ACCESS_KEY_ID,
-            aws_secret_access_key=django_settings.R2_SECRET_ACCESS_KEY,
-            config=Config(signature_version='s3v4'),
-            region_name='auto',
-        )
+        params = {
+            'Bucket': django_settings.R2_BUCKET_NAME,
+            'Key': key,
+            'ContentType': content_type,
+        }
+        if file_size is not None:
+            # Taille signée : R2 refusera un fichier d'une autre taille que celle annoncée
+            params['ContentLength'] = file_size
 
-        upload_url = s3.generate_presigned_url(
-            'put_object',
-            Params={
-                'Bucket': django_settings.R2_BUCKET_NAME,
-                'Key': key,
-                'ContentType': content_type,
-            },
-            ExpiresIn=3600,
+        upload_url = r2_client().generate_presigned_url(
+            'put_object', Params=params, ExpiresIn=self.EXPIRES_IN,
         )
 
         public_url = f"{django_settings.R2_PUBLIC_URL}/{key}"
-        return Response({'upload_url': upload_url, 'public_url': public_url})
+        return Response({
+            'upload_url': upload_url,
+            'public_url': public_url,
+            'expires_in': self.EXPIRES_IN,
+        })
 
 
 class SearchView(APIView):

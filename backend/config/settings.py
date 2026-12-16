@@ -282,3 +282,6 @@ R2_ACCESS_KEY_ID = config("R2_ACCESS_KEY_ID", default="")
 R2_SECRET_ACCESS_KEY = config("R2_SECRET_ACCESS_KEY", default="")
 R2_BUCKET_NAME = config("R2_BUCKET_NAME", default="foot-connect-media")
 R2_PUBLIC_URL = config("R2_PUBLIC_URL", default="https://pub-0edabdb62a3641eb961617ef694ad950.r2.dev")
+# Carte #42 : exiger la taille du fichier à la demande d'URL d'envoi.
+# Éteint tant que les versions ≤ 1.0.8 (qui ne l'envoient pas) sont en circulation → à allumer à la #61.
+MEDIA_REQUIRE_FILE_SIZE = config('MEDIA_REQUIRE_FILE_SIZE', default=False, cast=bool)
