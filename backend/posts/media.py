@@ -1,4 +1,6 @@
 """Règles sur les fichiers envoyés vers Cloudflare R2 (carte #42, bug B07)."""
+import re
+from botocore.exceptions import ClientError
 import boto3
 from botocore.config import Config
 from django.conf import settings as django_settings
@@ -57,3 +59,22 @@ def r2_client():
         config=Config(signature_version='s3v4'),
         region_name='auto',
     )
+
+INVALID_MEDIA_MESSAGE = "Ce média n'a pas été envoyé depuis ton compte."
+
+
+def check_uploaded_media(url, user):
+    """Vérifie qu'un média vient du dossier du compte sur notre R2 et que le fichier existe."""
+    prefix = f'{django_settings.R2_PUBLIC_URL}/'
+    # 1) Une adresse sur notre R2 (pas None, pas un autre site)
+    if not isinstance(url, str) or not url.startswith(prefix):
+        raise ApiError('INVALID_MEDIA', INVALID_MEDIA_MESSAGE)
+    key = url[len(prefix):]  # « uploads/1/abc.jpg »
+    # 2) Dans le dossier du compte, avec un nom simple : ni « / » ni « .. », on ne peut pas en sortir
+    if not re.fullmatch(rf'uploads/{user.id}/[A-Za-z0-9-]+\.[a-z0-9]+', key):
+        raise ApiError('INVALID_MEDIA', INVALID_MEDIA_MESSAGE)
+    # 3) Le fichier existe vraiment sur R2 (head_object lit ses infos sans le télécharger)
+    try:
+        r2_client().head_object(Bucket=django_settings.R2_BUCKET_NAME, Key=key)
+    except ClientError:
+        raise ApiError('INVALID_MEDIA', INVALID_MEDIA_MESSAGE)

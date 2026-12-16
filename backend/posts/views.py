@@ -8,7 +8,7 @@ from .models import Post, PostMedia
 from .serializers import PostSerializer
 from interactions.models import Follow, Block
 from django.db.models import Q
-from .media import check_content_type, check_file_size, r2_client
+from .media import check_content_type, check_file_size, check_uploaded_media, r2_client
 import uuid
 from django.conf import settings as django_settings
 
@@ -44,6 +44,10 @@ class PostViewSet(viewsets.ModelViewSet):
         medias_data  = request.data.get('medias', [])
         if not medias_data:
             raise ApiError('VALIDATION_ERROR', 'Au moins un média est requis.')
+
+        # Carte #42 : tous les médias sont vérifiés AVANT de créer le post (rien de créé à moitié)
+        for media in medias_data:
+            check_uploaded_media(media.get('media_url'), request.user)
         
         match_id = request.data.get('match_id')
         

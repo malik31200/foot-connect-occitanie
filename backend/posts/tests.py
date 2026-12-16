@@ -1,5 +1,7 @@
 from rest_framework.test import APITestCase
-
+from unittest.mock import patch
+from botocore.exceptions import ClientError
+from django.conf import settings
 from urllib.parse import parse_qs, urlparse
 from django.test import override_settings
 from config.test_helpers import client_for, make_match, make_team, make_user
@@ -7,8 +9,9 @@ from interactions.models import Block
 
 from .models import Post, PostMedia
 
-PHOTO = {'media_type': 'photo', 'media_url': 'https://pub-test.r2.dev/uploads/photo.jpg'}
-
+def photo(user, name='photo.jpg'):
+    """Média tel que le renvoie presign : dans le dossier du compte, sur notre R2."""
+    return {'media_type': 'photo', 'media_url': f'{settings.R2_PUBLIC_URL}/uploads/{user.id}/{name}'}
 
 class PublishTests(APITestCase):
     """Publication d'un post photo ou vidéo lié à un match."""
@@ -17,9 +20,13 @@ class PublishTests(APITestCase):
         self.user = make_user('sophie')
         self.api = client_for(self.user)
         self.match = make_match(make_team('Toulouse FC'), make_team('Blagnac FC'))
+        # Faux R2 : head_object répond « le fichier existe » sauf si un test dit le contraire
+        patcher = patch('posts.media.r2_client')
+        self.r2 = patcher.start().return_value
+        self.addCleanup(patcher.stop)
 
     def test_publish_requires_login(self):
-        response = self.client.post('/api/posts/', {'match_id': self.match.id, 'medias': [PHOTO]}, format='json')
+        response = self.client.post('/api/posts/', {'match_id': self.match.id, 'medias': [photo(self.user)]}, format='json')
         self.assertEqual(response.status_code, 401)
 
     def test_reading_posts_requires_login(self):
@@ -28,7 +35,8 @@ class PublishTests(APITestCase):
         self.assertEqual(self.client.get(f'/api/posts/{post.id}/').status_code, 401)
 
     def test_publish_post_linked_to_match(self):
-        data = {'match_id': self.match.id, 'caption': 'Belle victoire !', 'medias': [PHOTO, {**PHOTO, 'media_url': 'https://pub-test.r2.dev/uploads/2.jpg'}]}
+        data = {'match_id': self.match.id, 'caption': 'Belle victoire !',
+            'medias': [photo(self.user), photo(self.user, '2.jpg')]}        
         response = self.api.post('/api/posts/', data, format='json')
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data['match_info']['home_team'], 'Toulouse FC')
@@ -47,6 +55,42 @@ class PublishTests(APITestCase):
         response = self.api.get('/api/posts/', {'author': self.user.id})
         self.assertEqual(response.status_code, 200)
         self.assertEqual([p['caption'] for p in response.data], ['a'])
+
+        # --- Carte #42 : le média doit venir du compte et exister sur R2 ---
+
+    def assert_invalid_media(self, response):
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'INVALID_MEDIA')
+        self.assertEqual(response.data['detail'], "Ce média n'a pas été envoyé depuis ton compte.")
+        self.assertEqual(Post.objects.count(), 0)
+        self.assertEqual(PostMedia.objects.count(), 0)
+
+    def test_media_not_in_my_folder_is_rejected(self):
+        lucas = make_user('lucas')
+        r2 = settings.R2_PUBLIC_URL
+        bad_urls = [
+            f'{r2}/uploads/{lucas.id}/photo.jpg',                      # dossier de Lucas
+            f'https://site-pirate.com/uploads/{self.user.id}/photo.jpg',  # pas notre R2
+            f'{r2}/uploads/photo.jpg',                                 # ancien dossier sans compte
+            f'{r2}/uploads/{self.user.id}/../{lucas.id}/photo.jpg',    # astuce « ../ »
+            None,
+        ]
+        for url in bad_urls:
+            with self.subTest(url=url):
+                medias = [photo(self.user), {'media_type': 'photo', 'media_url': url}]
+                response = self.api.post('/api/posts/', {'match_id': self.match.id, 'medias': medias}, format='json')
+                self.assert_invalid_media(response)
+
+    def test_media_missing_on_r2_is_rejected(self):
+        self.r2.head_object.side_effect = ClientError({'Error': {'Code': '404'}}, 'HeadObject')
+        response = self.api.post('/api/posts/', {'match_id': self.match.id, 'medias': [photo(self.user)]}, format='json')
+        self.assert_invalid_media(response)
+
+    def test_publish_asks_r2_if_the_file_exists(self):
+        self.api.post('/api/posts/', {'match_id': self.match.id, 'medias': [photo(self.user)]}, format='json')
+        self.r2.head_object.assert_called_once_with(
+            Bucket=settings.R2_BUCKET_NAME, Key=f'uploads/{self.user.id}/photo.jpg',
+        )
 
 
 class DeletePostTests(APITestCase):
