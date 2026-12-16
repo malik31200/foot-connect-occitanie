@@ -311,7 +311,7 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 | Autorisation | Dans l'appli, tous les écrans exigent d'être connecté. Côté API, toutes les routes exigent un jeton, sauf l'inscription, la connexion, le renouvellement du jeton (`/auth/refresh/`), le mot de passe oublié et sa réinitialisation, et la lecture des matchs, classements et posts (données publiques). Les routes d'administration vérifient le rôle `admin` (réponse 403 sinon). Un utilisateur ne peut supprimer que ses propres posts et commentaires. En V1, la lecture des posts exigera aussi un jeton : ils peuvent montrer des mineurs, et l'API ne doit pas les servir à quelqu'un qui n'a pas de compte (bug B13). | En place / V1 |
 | Autorisation (correctifs) | Modification d'un commentaire réservée à son auteur ; email retiré du profil public (bugs B03 et B04, section 7.11) | Corrigé, testé |
 | Envoi de fichiers | Le téléphone envoie les médias directement sur Cloudflare R2 grâce à une URL signée valable 1 heure, générée par l'API. Les clés R2 ne quittent jamais le serveur | En place |
-| Contrôle des fichiers envoyés | L'API ne signe une URL que pour les types autorisés (JPEG, PNG, HEIC, MP4, MOV) et une taille déclarée maximale (10 Mo pour une photo, 100 Mo pour une vidéo) ; le type et la taille sont inscrits dans la signature, donc R2 refuse un fichier différent ; nom aléatoire rangé dans un dossier par utilisateur (`uploads/<id utilisateur>/<uuid>.<ext>`) ; à la création du post, l'API vérifie que chaque adresse de média est bien dans le dossier de l'utilisateur et que le fichier existe sur R2 avec la bonne taille | V1 |
+| Contrôle des fichiers envoyés | L'API ne signe une URL que pour les types autorisés (JPEG, PNG, HEIC, MP4, MOV) et une taille déclarée maximale (10 Mo pour une photo, 100 Mo pour une vidéo) ; le type et la taille sont inscrits dans la signature, donc R2 refuse un fichier différent ; nom aléatoire rangé dans un dossier par utilisateur (`uploads/<id utilisateur>/<uuid>.<ext>`) ; à la création du post, l'API vérifie que chaque adresse de média est bien dans le dossier de l'utilisateur et que le fichier existe sur R2 (`head_object`) ; même contrôle pour un nouvel avatar (`PATCH /auth/me/`), seulement s'il change, car l'écran de profil renvoie toujours l'avatar actuel, parfois à l'ancien format. La taille n'est exigée que si l'interrupteur `MEDIA_REQUIRE_FILE_SIZE` (fichier `.env`, éteint par défaut) est allumé : il reste éteint en production jusqu'à la publication sur les stores de la version de l'appli qui envoie la taille (#42), car les versions précédentes ne l'envoient pas ; d'ici là, une demande sans taille est acceptée (type et dossier toujours contrôlés) et la taille n'est pas signée. Les posts existants ne sont pas modifiés (8 vidéos de 122 à 335 Mo publiées avant le contrôle restent en ligne ; compression sur le téléphone prévue par #98) | V1 (#42, taille sous interrupteur) |
 | Protection de l'image des mineurs | Métadonnées des photos (GPS, appareil) supprimées sur le téléphone avant l'envoi (ré-encodage de l'image) ; case « j'ai 15 ans ou plus ou l'accord de mes parents » à l'inscription ; règle sur le droit à l'image dans les CGU ; motif de signalement « Droit à l'image / mineur » affiché en premier dans la modération, objectif de traitement sous 24 h ; suppression des fichiers sur R2 quand un post ou un compte est supprimé (avatar compris) (aujourd'hui, les fichiers restent accessibles par leur adresse) | V1 (US19) |
 | Fuite d'informations | « Mot de passe oublié » répond le même message que l'email existe ou non. L'erreur de connexion ne dit pas si l'email ou le mot de passe est faux. `DEBUG` désactivé en production. Choix assumé : l'inscription indique qu'un email est déjà utilisé, pour que l'utilisateur comprenne pourquoi elle échoue ; ce risque de découverte des comptes sera limité par la limitation des requêtes (V1) | En place |
 | CORS | Seuls le domaine de production et l'environnement de développement local peuvent appeler l'API depuis un navigateur | En place |
@@ -429,10 +429,10 @@ Chaque exigence indique comment elle est mise en œuvre, son statut (**En place*
 ![Flux requête-réponse de la publication d'un post](diagrammes/flux-publication.png)
 
 1. L'appli demande une URL d'envoi à l'API (`POST /api/media/presign/`), avec le jeton JWT.
-2. L'API vérifie le jeton et renvoie une URL signée, valable 1 heure, qui autorise l'envoi d'un seul fichier.
+2. L'API vérifie le jeton, le type et la taille annoncés, et renvoie une URL signée, valable 1 heure, qui autorise l'envoi d'un seul fichier, dans le dossier de l'utilisateur (V1, #42).
 3. L'appli envoie la photo ou la vidéo directement sur Cloudflare R2.
 4. L'appli crée le post (`POST /api/posts/`) avec le match choisi (ou les deux équipes saisies à la main), la légende et l'adresse des médias.
-5. L'API valide les données, enregistre le post et ses médias dans PostgreSQL et renvoie le post créé (code 201).
+5. L'API valide les données (dont, en V1, la provenance de chaque média : dossier de l'utilisateur et fichier présent sur R2), enregistre le post et ses médias dans PostgreSQL et renvoie le post créé (code 201).
 6. Le post apparaît dans le fil d'actualité et sur le profil de l'utilisateur.
 
 ## 4. Diagrammes UML et système
@@ -793,7 +793,7 @@ ou 5 échecs consécutifs pour cet email depuis cette adresse IP (15 minutes) :
 
 #### Mon profil — `GET`, `PATCH`, `DELETE /api/auth/me/`
 
-**Accès :** connecté. `PATCH` accepte `username`, `sport_role` (`joueur`, `coach`, `supporter`, `club`, `partenaire`), `avatar_url`, `club_name`. `DELETE` supprime le compte et toutes ses données et renvoie **204 No Content**.
+**Accès :** connecté. `PATCH` accepte `username`, `sport_role` (`joueur`, `coach`, `supporter`, `club`, `partenaire`), `avatar_url`, `club_name`. Un nouvel `avatar_url` (différent de l'actuel et non vide) doit venir du dossier de l'utilisateur et exister sur R2, sinon **400** `INVALID_MEDIA` (V1, #42) ; `null` supprime la photo. `DELETE` supprime le compte et toutes ses données et renvoie **204 No Content**.
 
 **200 OK** (GET et PATCH)
 
@@ -868,7 +868,7 @@ GET /api/matches/?category=U18&season=2026/2027&group_name=Poule B&status=schedu
 
 #### Obtenir une URL d'envoi de média — `POST /api/media/presign/`
 
-**Accès :** connecté. **Corps :** `file_name`, `content_type`. L'appli envoie ensuite le fichier avec `PUT upload_url` (en-tête `Content-Type` identique), puis utilise `public_url` dans le post. L'URL d'envoi est valable 1 heure.
+**Accès :** connecté. **Corps :** `file_name`, `content_type`. L'appli envoie ensuite le fichier avec `PUT upload_url` (en-tête `Content-Type` identique), puis utilise `public_url` dans le post. L'URL d'envoi est valable 1 heure. Comportement avant la V1 : il est remplacé par la version contrôlée décrite plus bas (« modifiée en V1 », #42) ; `file_name` est désormais ignoré.
 
 ```json
 { "file_name": "photo.jpg", "content_type": "image/jpeg" }
@@ -1084,11 +1084,11 @@ Le contrat de ces routes est fixé avant le code, et les tests automatiques sont
 
 #### Obtenir une URL d'envoi — `POST /api/media/presign/` (modifiée en V1)
 
-**Accès :** connecté et email vérifié. **Corps :** `{ "content_type": "image/jpeg", "file_size": 2480312 }`. Types acceptés : `image/jpeg`, `image/png`, `image/heic`, `video/mp4`, `video/quicktime` ; taille maximale 10 Mo pour une photo, 100 Mo pour une vidéo. Le type et la taille sont inscrits dans la signature : R2 refuse un fichier différent.
+**Accès :** connecté et email vérifié. **Corps :** `{ "content_type": "image/jpeg", "file_size": 2480312 }`. Types acceptés : `image/jpeg`, `image/png`, `image/heic`, `video/mp4`, `video/quicktime` ; taille maximale 10 Mo pour une photo, 100 Mo pour une vidéo. Le type et la taille sont inscrits dans la signature : R2 refuse un fichier différent. Le nom du fichier est choisi par l'API (UUID) et son extension vient du type, jamais du nom envoyé par le téléphone. `file_size` doit être un entier positif ; il n'est obligatoire que si l'interrupteur `MEDIA_REQUIRE_FILE_SIZE` est allumé (section 2.2) ; sans lui, la taille n'est pas signée.
 
 **200 OK :** `{ "upload_url": "https://…r2.cloudflarestorage.com/…/uploads/104/<uuid>.jpg?X-Amz-Signature=…", "public_url": "https://pub-….r2.dev/uploads/104/<uuid>.jpg", "expires_in": 3600 }`
 
-**400 :** `{ "code": "UNSUPPORTED_TYPE", "detail": "Seules les photos (JPEG, PNG, HEIC) et vidéos (MP4, MOV) sont acceptées." }` · `{ "code": "FILE_TOO_LARGE", "detail": "La vidéo ne doit pas dépasser 100 Mo." }`
+**400 :** `{ "code": "UNSUPPORTED_TYPE", "detail": "Seules les photos (JPEG, PNG, HEIC) et vidéos (MP4, MOV) sont acceptées." }` · `{ "code": "FILE_TOO_LARGE", "detail": "La photo ne doit pas dépasser 10 Mo." }` ou `"La vidéo ne doit pas dépasser 100 Mo."` · `{ "code": "VALIDATION_ERROR", "detail": "La taille du fichier est invalide." }` (`file_size` qui n'est pas un entier positif) · `{ "code": "VALIDATION_ERROR", "detail": "La taille du fichier est requise." }` (interrupteur allumé)
 
 **403 :** `{ "code": "EMAIL_NOT_VERIFIED", … }` (règle commune ci-dessus ; un compte non vérifié ne peut pas envoyer de fichier sur R2)
 
@@ -1107,7 +1107,7 @@ Nouveau motif `minor_image`, pour les posts comme pour les commentaires (« Droi
 
 ### 6.6 Défauts détectés pendant la documentation
 
-Documenter l'API en l'appelant réellement a révélé plusieurs points. Les deux premiers sont déjà corrigés ; les autres le seront en V1 :
+Documenter l'API en l'appelant réellement a révélé plusieurs points. Ceux marqués **Corrigé** le sont déjà ; les autres le seront en V1 :
 
 | Problème | Risque | Correction prévue |
 | --- | --- | --- |
@@ -1115,7 +1115,7 @@ Documenter l'API en l'appelant réellement a révélé plusieurs points. Les deu
 | `GET /users/{id}/` renvoie l'adresse email de l'utilisateur consulté. L'appli ne l'affiche pas, mais elle circule dans la réponse et peut être lue en interceptant le trafic ou en appelant l'API directement | Fuite de données personnelles (RGPD) | **Corrigé** : l'email n'est plus renvoyé ; test automatique ajouté |
 | `GET /feed/`, `/posts/` et `/matches/` renvoient toutes les lignes d'un coup | Lenteur et consommation de données quand le contenu grandit | Pagination par 20 (fil) et par 50 (matchs) |
 | Formats d'erreur hétérogènes (`detail` ou erreurs par champ, messages mélangeant français et anglais) | Messages moins clairs pour l'utilisateur | Format unique `{ "code": "…", "detail": "…" }` en français |
-| `POST /media/presign/` accepte n'importe quel type de fichier, sans limite de taille | Ne vérifie ni le type ni la taille du fichier côté serveur (la limite de 100 Mo n'existe que dans l'appli et peut être contournée en appelant l'API directement) | Liste blanche (JPEG, PNG, HEIC, MP4, MOV) et taille maximale |
+| `POST /media/presign/` accepte n'importe quel type de fichier, sans limite de taille | Ne vérifie ni le type ni la taille du fichier côté serveur (la limite de 100 Mo n'existe que dans l'appli et peut être contournée en appelant l'API directement) | **Corrigé** (#42) : liste blanche (JPEG, PNG, HEIC, MP4, MOV), taille maximale signée, dossier par utilisateur, provenance des médias vérifiée à la création du post et de l'avatar ; tests automatiques ajoutés |
 | Valeurs de `source` inversées : `POST /matches/` enregistre `fff` pour un match créé à la main (valeur par défaut héritée de l'ancienne synchronisation), et `import_calendar` enregistre `manual` pour un match importé des calendriers FFF | Information de traçabilité fausse : impossible de savoir quels matchs ont été créés à la main par l'administrateur | Forcer `manual` à la création par l'admin, `fff` à l'import, et corriger les matchs existants par une migration de données |
 | `GET /posts/` et `/posts/{id}/` répondent sans jeton. L'appli exige une connexion, mais l'API peut être appelée directement | Photos de mineurs lisibles par quelqu'un qui n'a pas de compte | Exiger un jeton (accès « Connecté ») |
 | Synchronisation automatique FFF encore planifiée (Celery Beat) et routes `/scraper/*` encore en ligne, alors que l'API FFF est bloquée | Appels inutiles qui échouent chaque jour et remplissent les logs d'erreurs | Remplacer la page de supervision du back-office (qui appelle `/scraper/status`, `/scraper/logs` et `/scraper/sync`) par un historique des imports, puis désactiver la planification et les routes ; garder le code dans l'historique Git pour le réécrire si la FFF ouvre un jour un accès aux clubs |
@@ -1280,7 +1280,7 @@ Couverture mesurée avec `coverage.py` : **89 % des lignes du back-end** sont ex
 | B04 | Le profil public renvoyait l'adresse email de l'utilisateur | Lecture des réponses de l'API | **Corrigé** + test de non-régression |
 | B05 | Un post peut être publié sans match ni équipes saisies | Lecture du code puis test manuel M14 | Ouvert, V1 |
 | B06 | Valeurs de `source` inversées : un match créé par l'admin est enregistré `fff`, un match importé `manual` | Test d'API, puis relecture de la commande d'import | Ouvert, V1 |
-| B07 | L'URL d'envoi de média accepte tous les types de fichiers, sans limite de taille | Test d'API | Ouvert, V1 |
+| B07 | L'URL d'envoi de média accepte tous les types de fichiers, sans limite de taille ; un post ou un avatar accepte n'importe quelle adresse | Test d'API ; en production, 8 vidéos de 122 à 335 Mo malgré la limite de l'appli | **Corrigé** (#42) + tests de non-régression ; limite de taille active après la #61 (interrupteur) |
 | B08 | La réinitialisation accepte un mot de passe de 6 caractères, contre 8 à l'inscription | Lecture du code | Ouvert, V1 (règles CNIL) |
 | B09 | Le fil et la liste des matchs ne sont pas paginés | Test d'API | Ouvert, V1 |
 | B10 | 25 erreurs de lint dans le back-office (variables inutilisées, blocs vides) | Intégration continue | Ouvert, V1 |
