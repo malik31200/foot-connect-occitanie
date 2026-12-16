@@ -17,6 +17,7 @@ from .models import User, PasswordResetToken, EmailVerificationCode
 from .serializers import RegisterSerializer, UserSerializer, UserProfileSerializer, UpdateProfileSerializer
 from interactions.models import Follow, Block
 from config.exceptions import ApiError
+from posts.media import check_uploaded_media
 from config.permissions import require_admin
 from .lockout import is_locked, record_failure, reset_failures
 import requests as http_requests
@@ -127,6 +128,12 @@ class MeView(APIView):
         return Response(data)
 
     def patch(self, request):
+        # Carte #42 : on vérifie seulement un NOUVEL avatar. L'écran « Modifier le profil »
+        # renvoie toujours l'avatar actuel, qui peut être à l'ancien format (sans dossier de compte).
+        # None ou vide = « supprimer ma photo » : rien à vérifier.
+        new_avatar = request.data.get('avatar_url')
+        if new_avatar and new_avatar != request.user.avatar_url:
+            check_uploaded_media(new_avatar, request.user)
         serializer = UpdateProfileSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()

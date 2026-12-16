@@ -4,6 +4,8 @@ from unittest import mock
 from django.core.cache import cache
 from django.urls import reverse
 from django.test import override_settings
+from django.conf import settings
+from botocore.exceptions import ClientError
 from rest_framework_simplejwt import serializers as jwt_serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.test import APITestCase, APIClient
@@ -748,3 +750,65 @@ class ChangePasswordTests(APITestCase):
         response = self.change('Faux1234567890', self.NEW_PASSWORD)
         self.assertEqual(response.status_code, 429)
         self.assertEqual(response.data['code'], 'RATE_LIMITED')
+
+
+class AvatarTests(APITestCase):
+    """Carte #42 : un nouvel avatar doit venir du dossier du compte et exister sur R2."""
+
+    def setUp(self):
+        from config.test_helpers import make_user, client_for
+        self.make_user = make_user
+        # Avatar à l'ancien format (avant la carte #42) : sans dossier de compte
+        self.old_avatar = f'{settings.R2_PUBLIC_URL}/uploads/ancien.jpg'
+        self.user = make_user('sophie', avatar_url=self.old_avatar)
+        self.api = client_for(self.user)
+        # Faux R2, comme dans posts/tests.py
+        patcher = mock.patch('posts.media.r2_client')
+        self.r2 = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+
+    def new_avatar(self, user=None, name='nouvel-avatar.jpg'):
+        return f'{settings.R2_PUBLIC_URL}/uploads/{(user or self.user).id}/{name}'
+
+    def assert_avatar_unchanged(self):
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar_url, self.old_avatar)
+
+    def test_new_avatar_from_my_folder_is_accepted(self):
+        response = self.api.patch('/api/auth/me/', {'avatar_url': self.new_avatar()}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['avatar_url'], self.new_avatar())
+        self.r2.head_object.assert_called_once_with(
+            Bucket=settings.R2_BUCKET_NAME, Key=f'uploads/{self.user.id}/nouvel-avatar.jpg',
+        )
+
+    def test_new_avatar_not_in_my_folder_is_rejected(self):
+        lucas = self.make_user('lucas')
+        for url in [self.new_avatar(lucas), 'https://site-pirate.com/avatar.jpg']:
+            with self.subTest(url=url):
+                response = self.api.patch('/api/auth/me/', {'avatar_url': url}, format='json')
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data['code'], 'INVALID_MEDIA')
+                self.assert_avatar_unchanged()
+
+    def test_new_avatar_missing_on_r2_is_rejected(self):
+        self.r2.head_object.side_effect = ClientError({'Error': {'Code': '404'}}, 'HeadObject')
+        response = self.api.patch('/api/auth/me/', {'avatar_url': self.new_avatar()}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 'INVALID_MEDIA')
+        self.assert_avatar_unchanged()
+
+    def test_unchanged_old_avatar_does_not_block_profile_update(self):
+        # Ce que fait l'écran « Modifier le profil » : il renvoie toujours l'avatar actuel
+        data = {'username': 'sophie31', 'avatar_url': self.old_avatar}
+        response = self.api.patch('/api/auth/me/', data, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['username'], 'sophie31')
+        self.r2.head_object.assert_not_called()
+
+    def test_removing_avatar_is_accepted(self):
+        response = self.api.patch('/api/auth/me/', {'avatar_url': None}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.avatar_url)
+        self.r2.head_object.assert_not_called()
