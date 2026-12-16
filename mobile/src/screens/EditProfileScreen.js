@@ -66,7 +66,7 @@ export default function EditProfileScreen({ navigation }) {
                 navigation.navigate('VerifyEmail')
                 return
             }
-            Alert.alert('Erreur', 'Impossible d\'uploader la photo.')
+            Alert.alert('Erreur', getErrorMessage(e, 'Impossible d\'uploader la photo.'))
         } finally {
             setUploading(false)
         }
@@ -74,19 +74,20 @@ export default function EditProfileScreen({ navigation }) {
 
     async function uploadToR2(uri) {
         const contentType = 'image/jpeg'
-        const fileName = `avatar_${Date.now()}.jpg`
 
-        // 1. Demander une URL pré-signée au backend
+        // 1. Lire le fichier local en blob : on connaît ainsi sa taille exacte (carte #42)
+        const fileRes = await fetch(uri)
+        const blob = await fileRes.blob()
+
+        // 2. Demander une URL pré-signée : l'API vérifie le type et la taille, et signe la taille
         const presignRes = await client.post('/media/presign/', {
-            file_name: fileName,
             content_type: contentType,
+            file_size: blob.size,
         }, { headers })
 
         const { upload_url, public_url } = presignRes.data
 
-        // 2. Lire le fichier local en blob puis uploader directement vers R2
-        const fileRes = await fetch(uri)
-        const blob = await fileRes.blob()
+        // 3. Envoyer le même blob directement vers R2 (sa taille doit être celle annoncée)
         const uploadRes = await fetch(upload_url, {
             method: 'PUT',
             headers: { 'Content-Type': contentType },
